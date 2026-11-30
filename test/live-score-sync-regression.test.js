@@ -6,6 +6,7 @@ import {
   checkpointMissedOfficialStart,createLiveScoreData,createMatchCheckpointData,decodeLiveMatch,encodeLiveMatch,
   keepOfficialStart,matchSessionEpoch,nextMatchEpoch,shouldApplyIncomingLiveMatch
 } from '../src/live-score.js';
+import {keepNewerShuttleUsage} from '../src/shuttle-tube.js';
 import {mergeDeletedMatchIds} from '../src/match-archive.js';
 import {keepGenderGroupingDuringMatch} from '../src/team-rotation.js';
 import {decodeStatsLedger,newerStatsLedger,unsettledRows} from '../src/stats-ledger.js';
@@ -52,6 +53,7 @@ function harness(liveMatch=current,overrides={}){
     roomRef:'room/current',liveScoreRef:'room/current/liveScore/current',db:{},
     shouldApplyIncomingLiveMatch,decodeLiveMatch,createMatchCheckpointData,nextMatchEpoch,
     keepOfficialStart,checkpointMissedOfficialStart,keepGenderGroupingDuringMatch,
+    keepNewerShuttleUsage,queueMicrotask,
     localDateKey:()=>new Date().toLocaleDateString('en-CA',{timeZone:'Asia/Taipei'}),
     persistLiveScoreState:async()=>calls.publish++,
     mergeDeletedMatchIds,removedMatchIds:new Set(),

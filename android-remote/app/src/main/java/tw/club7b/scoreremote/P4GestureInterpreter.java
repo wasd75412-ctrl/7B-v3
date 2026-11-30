@@ -7,7 +7,7 @@ import android.view.MotionEvent;
 import java.util.Locale;
 
 final class P4GestureInterpreter {
-    static final float SWIPE_SLOP_DP = 32f;
+    static final float SWIPE_SLOP_DP = 56f;
 
     private static final long DUPLICATE_ACTION_MS = 150L;
 
@@ -34,8 +34,29 @@ final class P4GestureInterpreter {
 
     // P4 key 5 alternates between volume up and volume down on every press.
     static boolean isOfficialStartKey(String deviceName, int keyCode) {
-        return isP4Name(deviceName)
-                && (keyCode == KeyEvent.KEYCODE_VOLUME_DOWN || keyCode == KeyEvent.KEYCODE_VOLUME_UP);
+        return isOfficialStartKey(deviceName, keyCode, false);
+    }
+
+    // After another phone steals the HID link, the consumer-control interface can return without
+    // the P4 name while the touchpad is still P4. Those volume keys are still the start button.
+    static boolean isOfficialStartKey(String deviceName, int keyCode, boolean p4Connected) {
+        boolean volume = keyCode == KeyEvent.KEYCODE_VOLUME_DOWN || keyCode == KeyEvent.KEYCODE_VOLUME_UP;
+        if (!volume) return false;
+        return isP4Name(deviceName) || p4Connected;
+    }
+
+    static boolean p4Connected() {
+        try {
+            int[] ids = android.view.InputDevice.getDeviceIds();
+            if (ids == null) return false;
+            for (int id : ids) {
+                android.view.InputDevice device = android.view.InputDevice.getDevice(id);
+                if (device != null && isP4Name(device.getName())) return true;
+            }
+        } catch (RuntimeException ignored) {
+            return false;
+        }
+        return false;
     }
 
     VolumeKeyInterpreter.Action onTouchEvent(MotionEvent event, float density) {

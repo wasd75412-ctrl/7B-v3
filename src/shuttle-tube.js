@@ -12,25 +12,30 @@ export function shuttleShareCost(tubePrice=0,usedShuttles=0,playerCount=0){
   return Math.max(0,Number(usedShuttles)||0)*shuttleUnitPrice(tubePrice)/players;
 }
 
-export function sessionShuttleUsage(tube,sessionKey=''){
-  const key=cleanText(sessionKey,180);
-  return key&&cleanText(tube?.sessionUsageKey,180)===key?clamp(tube?.sessionUsedShuttles||0,0,100):0;
+export function sessionShuttleUsage(tube,sessionKey='',aliases=[]){
+  const stored=cleanText(tube?.sessionUsageKey,180);
+  const keys=new Set([sessionKey,...(Array.isArray(aliases)?aliases:[])].map(key=>cleanText(key,180)).filter(Boolean));
+  return stored&&keys.has(stored)?clamp(tube?.sessionUsedShuttles||0,0,100):0;
 }
 
-export function sessionShuttleTotals(tubes=[],sessionKey=''){
+export function sessionShuttleTotals(tubes=[],sessionKey='',aliases=[]){
   return normalizeShuttleTubes(tubes).filter(tube=>tube.status!=='deleted').reduce((totals,tube)=>{
-    const used=sessionShuttleUsage(tube,sessionKey);
+    const used=sessionShuttleUsage(tube,sessionKey,aliases);
     return{used:totals.used+used,cost:totals.cost+used*shuttleUnitPrice(tube.price)};
   },{used:0,cost:0});
 }
 
-export function adjustSessionShuttleUsage(tube,remainingDelta=0,sessionKey=''){
+export function adjustSessionShuttleUsage(tube,remainingDelta=0,sessionKey='',aliases=[]){
   const normalized=normalizeShuttleTubes([tube])[0],delta=Math.round(Number(remainingDelta)||0);
   if(!normalized)return normalized;
+  const key=cleanText(sessionKey,180)||cleanText(normalized.sessionUsageKey,180);
+  const next=setShuttleRemaining(normalized,normalized.remainingShuttles+delta);
+  const consumed=normalized.remainingShuttles-next.remainingShuttles;
   return{
-    ...setShuttleRemaining(normalized,normalized.remainingShuttles+delta),
-    sessionUsedShuttles:clamp(sessionShuttleUsage(normalized,sessionKey)-delta,0,100),
-    sessionUsageKey:cleanText(sessionKey,180)
+    ...next,
+    sessionUsedShuttles:clamp(sessionShuttleUsage(normalized,key,aliases)+consumed,0,100),
+    sessionUsageKey:key,
+    sessionUsageRevision:Math.max(0,Math.round(Number(normalized.sessionUsageRevision)||0))+1
   };
 }
 
@@ -58,6 +63,7 @@ export function normalizeShuttleTubes(value,maxCount=20){
       remainingShuttles:clamp(tube?.remainingShuttles??totalShuttles,0,totalShuttles),
       sessionUsedShuttles:clamp(tube?.sessionUsedShuttles||0,0,100),
       sessionUsageKey:cleanText(tube?.sessionUsageKey,180),
+      sessionUsageRevision:Math.max(0,Math.round(Number(tube?.sessionUsageRevision)||0)),
       activatedAt:cleanText(tube?.activatedAt,40),
       activationHistoryCount:Math.max(0,Number(tube?.activationHistoryCount)||0),
       finishedAt:cleanText(tube?.finishedAt,40),
@@ -228,6 +234,27 @@ export function playerPlayedSincePayment(history=[],playerId='',payment=null,tub
 }
 
 // Blocks the click that lands on a button revealed when a confirm dialog closes.
+export function keepNewerShuttleUsage(localTubes=[],incomingTubes=[]){
+  const local=normalizeShuttleTubes(localTubes),incoming=normalizeShuttleTubes(incomingTubes);
+  const byId=new Map(local.map(tube=>[tube.id,tube]));
+  let keptLocal=false;
+  const tubes=incoming.map(tube=>{
+    const previous=byId.get(tube.id);
+    if(!previous)return tube;
+    const previousRevision=Math.max(0,Math.round(Number(previous.sessionUsageRevision)||0));
+    const incomingRevision=Math.max(0,Math.round(Number(tube.sessionUsageRevision)||0));
+    if(previousRevision<=incomingRevision)return tube;
+    keptLocal=true;
+    return{...tube,remainingShuttles:previous.remainingShuttles,sessionUsedShuttles:previous.sessionUsedShuttles,sessionUsageKey:previous.sessionUsageKey,sessionUsageRevision:previousRevision};
+  });
+  const seen=new Set(tubes.map(tube=>tube.id));
+  for(const tube of local){
+    if(seen.has(tube.id)||!(Math.round(Number(tube.sessionUsageRevision)||0)>0))continue;
+    tubes.push(tube);
+    keptLocal=true;
+  }
+  return{tubes,keptLocal};
+}
 export function createShuttleClickGuard(windowMs=1000){
   let until=0;
   return {

@@ -594,7 +594,7 @@ html.brand-font-fallback .brand-copy .brand-mark h1{
   font-weight:900;
 }
 .score-view.immersive-mode .score-head>div:first-child>span:first-child,
-.score-view.immersive-mode .score-head .score-actions>button:not(#fullscreenScore):not(#officialStartScore):not(#undo):not(#syncSessionScore):not(#courtFlipToggle),
+.score-view.immersive-mode .score-head .score-actions>button:not(#fullscreenScore):not(#officialStartScore):not(#undo):not(#syncSessionScore),
 .score-view.immersive-mode .score-foot{display:none}
 .official-start-score-btn{border-color:#8ff0bd;background:#0c8f5b;color:#fff;font-size:1.35rem;font-weight:1000;min-width:46px;box-shadow:0 0 0 3px rgba(143,240,189,.18)}
 .score-view.immersive-mode .score-connection{
@@ -692,33 +692,9 @@ html.brand-font-fallback .brand-copy .brand-mark h1{
   background:#0c8f5b;
   box-shadow:0 6px 18px rgba(0,0,0,.28),0 0 0 3px rgba(143,240,189,.18);
 }
-.score-view.immersive-mode #courtFlipToggle{
-  position:fixed;
-  top:calc(8px + env(safe-area-inset-top));
-  right:calc(62px + env(safe-area-inset-right));
-  z-index:80;
-  display:grid;
-  place-items:center;
-  width:46px;
-  height:46px;
-  padding:0;
-  font-size:25px;
-  line-height:1;
-  color:#fff;
-  opacity:.52;
-  border-color:rgba(255,255,255,.28);
-  background:rgba(12,18,24,.48);
-  box-shadow:0 6px 18px rgba(0,0,0,.28);
-  transition:opacity .16s ease;
-}
-.score-view.immersive-mode:has(#officialStartScore:not(.hidden)) #courtFlipToggle{right:calc(116px + env(safe-area-inset-right))}
-.score-view.immersive-mode #courtFlipToggle[aria-pressed="true"]{opacity:.82;border-color:rgba(255,255,255,.6)}
 .score-view.immersive-mode #fullscreenScore:hover,
 .score-view.immersive-mode #fullscreenScore:focus-visible,
-.score-view.immersive-mode #fullscreenScore:active,
-.score-view.immersive-mode #courtFlipToggle:hover,
-.score-view.immersive-mode #courtFlipToggle:focus-visible,
-.score-view.immersive-mode #courtFlipToggle:active{
+.score-view.immersive-mode #fullscreenScore:active{
   opacity:.9;
 }
 .score-view.immersive-mode .score-theme-control{
@@ -5133,12 +5109,6 @@ button.career-badge{font:inherit;font-weight:950;line-height:1.2;cursor:pointer;
 button.career-badge:active{transform:scale(.95)}
 button.career-badge:focus-visible{outline:2px solid #ffd479;outline-offset:2px}
 
-/* Seen from the opposite sideline: the court is mirrored and only the readable parts turn back. */
-.score-view.court-flipped .scoreboard{scale:-1 1}
-.score-view.court-flipped .scoreboard :is(.score-number,.score-title,.avatar,.court-position,.court-player-name){scale:-1 1}
-.score-view.court-flipped .scoreboard .court-player-name{width:max-content;max-width:none}
-.score-view.court-flipped .score-side.a .score-title{width:fit-content;justify-self:start}
-.score-view.court-flipped .score-side.b .score-title{width:fit-content;justify-self:end}
 
 /* Installed Android PWAs, including landscape, scroll the viewport only.
    overflow-x:hidden together with overflow-y:visible computes to auto on both

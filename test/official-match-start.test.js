@@ -11,7 +11,7 @@ const controller=readFileSync(new URL('../android-remote/app/src/main/java/tw/cl
 
 test('P4 key 5 starts the match on both of its alternating volume keys',()=>{
   const p4=readFileSync(new URL('../android-remote/app/src/main/java/tw/club7b/scoreremote/P4GestureInterpreter.java',import.meta.url),'utf8');
-  const startKey=p4.match(/static boolean isOfficialStartKey[\s\S]*?\n    }/)?.[0]||'';
+  const startKey=p4.match(/static boolean isOfficialStartKey\(String deviceName, int keyCode, boolean p4Connected\)[\s\S]*?\n    }/)?.[0]||'';
   assert.match(startKey,/KEYCODE_VOLUME_DOWN/);
   assert.match(startKey,/KEYCODE_VOLUME_UP/);
 });
@@ -155,7 +155,7 @@ test('the score badge stays live while a room write is still syncing',()=>{
 
 test('a started match stays started when a later snapshot omits the start time',()=>{
   assert.match(controller,/startedLatchMatchId = nextMatchId;\s*suppressScoreUntil = startedNow \? now \+ START_ECHO_SUPPRESS_MS : Long\.MIN_VALUE;\s*matchStarted = startedNow;/);
-  assert.match(controller,/else if \(!nextActive \|\| nextFinished\) \{\s*matchStarted = false;\s*\} else if \(startedNow\) \{\s*if \(!matchStarted\) suppressScoreUntil = Math\.max\(suppressScoreUntil, now \+ START_ECHO_SUPPRESS_MS\);\s*matchStarted = true;\s*\}/);
+  assert.match(controller,/else if \(!nextActive \|\| nextFinished \|\| !startedNow\) \{\s*matchStarted = false;\s*\} else \{\s*if \(!matchStarted\) suppressScoreUntil = Math\.max\(suppressScoreUntil, now \+ START_ECHO_SUPPRESS_MS\);\s*matchStarted = true;\s*\}/);
 });
 
 test('scoring does not speak',()=>{
