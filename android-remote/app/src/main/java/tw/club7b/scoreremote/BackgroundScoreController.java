@@ -128,31 +128,6 @@ final class BackgroundScoreController {
     }
 
     private synchronized void submitResolved(VolumeKeyInterpreter.Action action, Callback callback, long inputAt) {
-        boolean scoreAction = action == VolumeKeyInterpreter.Action.TEAM_A_PLUS
-                || action == VolumeKeyInterpreter.Action.TEAM_B_PLUS;
-        long now = SystemClock.uptimeMillis();
-        if (scoreAction && now < suppressScoreUntil) {
-            if (callback != null) callback.onComplete(true, "比賽正式開始", action);
-            return;
-        }
-        if (scoreAction) {
-            OfficialStartGate.Decision decision = officialStartGate.onScorePress(
-                    awaitingOfficialStart(), now);
-            if (decision == OfficialStartGate.Decision.WAIT_FOR_SECOND_PRESS) {
-                if (callback != null) callback.onComplete(true, "再按一下正式開始", action);
-                return;
-            }
-            if (decision == OfficialStartGate.Decision.OFFICIAL_START) {
-                suppressScoreUntil = now + START_ECHO_SUPPRESS_MS;
-                String requestedMatchId = matchId;
-                startRequestedMatchId = requestedMatchId;
-                startOfficialMatch((success, message) -> {
-                    if (!success) clearStartRequest(requestedMatchId);
-                    if (callback != null) callback.onComplete(success, success ? "比賽正式開始" : message, action);
-                });
-                return;
-            }
-        }
         sendAction(new Request(action, callback, System.currentTimeMillis(), inputAt));
     }
 

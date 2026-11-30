@@ -169,10 +169,10 @@ if(requestedAndroidRemote){
   $('landingJoinDivider').textContent='連接目前球局';
   $('joinRoom').textContent='連接球局';
 }
-const SCORE_REMOTE_ENABLED_KEY='bcmScoreRemoteEnabledV1',SCORE_REMOTE_BINDINGS_KEY='bcmScoreRemoteBindingsV1',SCORE_REMOTE_DOUBLE_PRESS_MS=1000,OFFICIAL_START_ECHO_MS=500;
+const SCORE_REMOTE_ENABLED_KEY='bcmScoreRemoteEnabledV1',SCORE_REMOTE_BINDINGS_KEY='bcmScoreRemoteBindingsV1';
 const SCORE_REMOTE_ACTION_LABELS={teamAPlus:'A隊 ＋1',teamBPlus:'B隊 ＋1',undo:'撤銷上一分',teamAMinus:'A隊 −1',teamBMinus:'B隊 −1'};
 const SCORE_REMOTE_BINDING_IDS={teamAPlus:'remoteBindingTeamAPlus',teamBPlus:'remoteBindingTeamBPlus',undo:'remoteBindingUndo',teamAMinus:'remoteBindingTeamAMinus',teamBMinus:'remoteBindingTeamBMinus'};
-let scoreRemoteEnabled=localStorage.getItem(SCORE_REMOTE_ENABLED_KEY)==='1',scoreRemoteBindings=loadScoreRemoteBindings(),scoreRemoteLearningAction='',scoreRemoteLastInputAt=0,scoreRemoteIndicatorTimer=null,scoreRemoteIndicatorFrame=0,scoreRemoteLearningTimer=null,scoreRemoteStatusMessage='',scoreRemoteStatusKind='',scoreRemotePressedCodes=new Set(),scoreRemoteStartPressAt=0;
+let scoreRemoteEnabled=localStorage.getItem(SCORE_REMOTE_ENABLED_KEY)==='1',scoreRemoteBindings=loadScoreRemoteBindings(),scoreRemoteLearningAction='',scoreRemoteLastInputAt=0,scoreRemoteIndicatorTimer=null,scoreRemoteIndicatorFrame=0,scoreRemoteLearningTimer=null,scoreRemoteStatusMessage='',scoreRemoteStatusKind='',scoreRemotePressedCodes=new Set();
 
 function loadScoreRemoteBindings(){
   try{return normalizeRemoteBindings(JSON.parse(localStorage.getItem(SCORE_REMOTE_BINDINGS_KEY)||'{}'))}catch{return normalizeRemoteBindings()}
@@ -238,7 +238,6 @@ function markMatchOfficialStarted(requestedAt){
 function performScoreRemoteAction(action){
   const match=state.match;
   if(action==='teamAPlus'||action==='teamBPlus'){
-    if(!matchHasOfficiallyStarted(match)){showScoreRemoteIndicator('請先按播放鍵正式開始',{duration:1600,icon:'▶️'});return false}
     if(match.winner!==null)return false;
     match.rallies.push(action==='teamAPlus'?0:1);replay();return true;
   }
@@ -341,14 +340,8 @@ function handleScoreRemoteCode(event,code){
   if(!action||(!correctingFinishedMatch&&!shouldHandleRemoteInput({enabled:scoreRemoteEnabled,isHost,scoreVisible:!$('scoreView').classList.contains('hidden'),matchActive:state.match.active,matchFinished:state.match.winner!==null,repeat:event.repeat,editable:isEditableRemoteTarget(event.target)})))return;
   if(correctingFinishedMatch&&(!scoreRemoteEnabled||!isHost||$('scoreView').classList.contains('hidden')||event.repeat||isEditableRemoteTarget(event.target)))return;
   const now=performance.now();
-  const awaitingOfficialStart=['teamAPlus','teamBPlus'].includes(action)&&state.match.active&&state.match.winner===null&&!matchHasOfficiallyStarted(state.match);
-  if(!awaitingOfficialStart&&now-scoreRemoteLastInputAt<120)return;scoreRemoteLastInputAt=now;
+  if(now-scoreRemoteLastInputAt<120)return;scoreRemoteLastInputAt=now;
   event.preventDefault();
-  if(awaitingOfficialStart){
-    if(scoreRemoteStartPressAt&&now-scoreRemoteStartPressAt<=SCORE_REMOTE_DOUBLE_PRESS_MS){scoreRemoteStartPressAt=0;markMatchOfficialStarted(new Date().toISOString());return}
-    scoreRemoteStartPressAt=now;showScoreRemoteIndicator('再按一下正式開始',{duration:1200,icon:'▶️'});return;
-  }
-  scoreRemoteStartPressAt=0;
   if(performScoreRemoteAction(action)){showScoreRemoteIndicator(SCORE_REMOTE_ACTION_LABELS[action]);updateScoreRemoteUi()}
 }
 function handleScoreRemoteKeyboard(event){
@@ -2408,23 +2401,8 @@ function isReplacedMatchPreStartPress(command,action){
     &&Date.now()-replacedRemoteMatchAt<=REMOTE_COMMAND_MAX_AGE_MS&&String(command?.matchId??'')===replacedRemoteMatchId
     &&!!command?.id;
 }
-function isOfficialStartScoreEcho(action,command){
-  if(!['teamAPlus','teamBPlus'].includes(action)||!matchHasOfficiallyStarted(state.match)||(state.match.rallies||[]).length)return false;
-  const started=timestampMillis(state.match.startedAt),at=timestampMillis(command?.clientCreatedAt)||timestampMillis(command?.createdAt);
-  return Number.isFinite(started)&&Number.isFinite(at)&&Math.abs(at-started)<=OFFICIAL_START_ECHO_MS;
-}
-function handleAndroidPreStartPress(action,command){
-  if(!['teamAPlus','teamBPlus'].includes(action)||!state.match.active||state.match.winner!==null||matchHasOfficiallyStarted(state.match))return false;
-  const pressedAt=timestampMillis(command?.clientCreatedAt),at=Number.isFinite(pressedAt)?pressedAt:Date.now(),previous=androidOfficialStartPending;
-  if(command?.doublePress===true){androidOfficialStartPending=null;markMatchOfficialStarted(command?.clientCreatedAt||command?.createdAt||new Date().toISOString());return true}
-  if(previous?.matchId===state.match.matchId){
-    const gap=Math.abs(at-previous.at);
-    if(gap<=SCORE_REMOTE_DOUBLE_PRESS_MS){androidOfficialStartPending=null;markMatchOfficialStarted(command?.clientCreatedAt||command?.createdAt||new Date().toISOString());return true}
-  }
-  androidOfficialStartPending={matchId:state.match.matchId,at};
-  showScoreRemoteIndicator('按相機鍵正式開始',{duration:1600,icon:'▶️'});
-  return true;
-}
+function isOfficialStartScoreEcho(){return false}
+function handleAndroidPreStartPress(){return false}
 function handleLocalLinkCommand({type,command}){
   if(requestedAndroidRemote||!isHost)return false;
   if(type==='officialStart'){
@@ -3969,14 +3947,6 @@ async function endTodaySession(triggerButton=null){
 }
 
 $('clearHistory').onclick=clearAllHistory;$('addPollOption').onclick=addPollOption;$('submitVote').onclick=submitPollVote;$('confirmNextEvent').onclick=confirmNextEvent;$('clearNextEvent').onclick=clearNextEvent;$('monthPick').value=localMonthKey();$('monthPick').onchange=renderStats;$('thisMonthBtn').onclick=()=>{$('monthPick').value=localMonthKey();renderStats()};$('createRoom').onclick=createRoom;$('joinRoom').onclick=()=>enterRoom($('joinCode').value);$('favoriteRoomBtn').onclick=()=>{const r=roomRecord(roomId)||rememberRoom(roomId,isHost);updateRoomRecord(roomId,{favorite:!r.favorite})};$('renameRoomBtn').onclick=()=>{const r=roomRecord(roomId)||rememberRoom(roomId,isHost),name=prompt('替這台裝置上的球局取一個名稱：',r.name||'7B 羽球團');if(name===null)return;updateRoomRecord(roomId,{name:name.trim().slice(0,30)})};$('autoReturnRoom').checked=localStorage.getItem(ROOM_AUTO_KEY)==='1';$('autoReturnRoom').onchange=()=>localStorage.setItem(ROOM_AUTO_KEY,$('autoReturnRoom').checked?'1':'0');$('adminLoginBtn').onclick=async()=>{const pin=prompt('輸入管理員 PIN：');if(pin===null)return;const h=await sha256(pin.trim());if(!adminPinHash||h!==adminPinHash)return alert('PIN 不正確。');hostToken=(await getDoc(roomRef)).data().hostToken;localStorage.setItem(hostKey(roomId),hostToken);isHost=true;$('roleBadge').textContent='管理員';$('roleBadge').className='pill host';$('viewerNote').classList.add('hidden');applyRole();broadcastScorerTab();renderAll();alert('已切換為管理員模式。')};$('qrBtn').onclick=()=>{const url=currentUrl();$('qrImage').src='https://api.qrserver.com/v1/create-qr-code/?size=300x300&data='+encodeURIComponent(url);$('qrRoomCode').textContent='房間代碼：'+roomId;$('qrModal').classList.remove('hidden')};$('closeQr').onclick=()=>$('qrModal').classList.add('hidden');$('claimPlayer').onclick=async()=>{const p=player(editId);if(!p)return;if(p.ownerHash&&p.ownerHash!==selfHash&&!confirm(`「${p.name}」目前綁定在另一台裝置。確定這是你的資料，並改綁到目前裝置嗎？`))return;const updated={...p,ownerHash:selfHash};await saveSelfPlayer(updated);$('selfNote').textContent=`你已認領「${p.name}」，現在可在這台裝置修改姓名、球拍與備註。`;$('selfNote').classList.remove('hidden');state.roster=state.roster.map(x=>x.id===p.id?updated:x);updateProfilePermissions();renderRoster()};$('joinCode').onkeydown=e=>{if(e.key==='Enter')enterRoom(e.target.value)};$('leaveBtn').onclick=()=>{if(unsubscribe)unsubscribe();sessionStorage.setItem(ROOM_SKIP_AUTO_ONCE,'1');history.replaceState(null,'',location.pathname);location.reload()};$('shareBtn').onclick=async()=>{const url=currentUrl();try{await navigator.clipboard.writeText(url);alert(`觀看網址已複製。\n房間代碼：${roomId}`)}catch{prompt('複製觀看網址：',url)}};$('openPollReminder').onclick=()=>page(6);all('.tab').forEach(b=>b.onclick=()=>page(+b.dataset.page));$('addPlayer').onclick=()=>{const n=$('newName').value.trim();if(!n)return;if(state.roster.some(p=>p.name===n))return alert('已有相同姓名');state.roster.push({id:randomToken(),name:n,voiceName:defaultVoiceName(n),avatar:'',racket:'',racketTension:'',racketString:'',backupRacket:'',backupTension:'',backupString:'',note:'',favorite:false,ownerHash:''});$('newName').value='';renderAll();saveSoon()};$('allAttend').onclick=()=>{state.attendance=state.roster.map(p=>p.id);reconcileWaitingQueue();renderAll();saveSoon()};$('clearAttend').onclick=()=>{state.attendance=[];state.court=[];state.waitingQueue=[];state.queueDraftChosen=[];state.priority=null;renderAll();saveSoon()};$('goCourt').onclick=()=>{if(state.attendance.length<4)return alert('至少需要四位出席球員');if(state.court.length<4)state.court=state.attendance.slice(0,4);reconcileWaitingQueue(state.court);renderAll();page(3);saveSoon()};$('randomCourt').onclick=()=>{state.court=shuffle(state.attendance).slice(0,4);reconcileWaitingQueue(state.court);renderAll();saveSoon()};$('target').onchange=()=>{state.rules.target=Math.max(1,+$('target').value||11);saveSoon()};$('cap').onchange=()=>{state.rules.cap=Math.max(state.rules.target,+$('cap').value||15);saveSoon()};$('deuce').onchange=()=>{state.rules.deuce=$('deuce').value==='1';saveSoon()};$('startMatch').onclick=()=>startMatch();$('startPracticeMatch').onclick=()=>startMatch({practice:true});$('resumeScore').onclick=()=>{if(!isHost||!state.match.active)return;claimScoring()};function addPoint(team){if(!isHost||state.match.winner!==null)return;dismissOfficialStartIndicator();state.match.rallies.push(team);replay()}const scoreSideA=$('namesA').closest('.score-side'),scoreSideB=$('namesB').closest('.score-side');scoreSideA.classList.add('clickable');scoreSideB.classList.add('clickable');scoreSideA.onclick=()=>addPoint(0);scoreSideB.onclick=()=>addPoint(1);$('scoreA').onclick=e=>{e.stopPropagation();addPoint(0)};$('scoreB').onclick=e=>{e.stopPropagation();addPoint(1)};$('undo').onclick=()=>{if(state.match.rallies.length){state.match.rallies.pop();replay()}};$('minusA').onclick=()=>{const i=state.match.rallies.lastIndexOf(0);if(i>=0){state.match.rallies.splice(i,1);replay()}};$('minusB').onclick=()=>{const i=state.match.rallies.lastIndexOf(1);if(i>=0){state.match.rallies.splice(i,1);replay()}};$('exitScore').onclick=()=>{scoreViewRequested=false;renderScore()};$('abandonMatch').onclick=abandonMatch;$('shuffleNext').onclick=()=>{const vals=shuffle([0,1,2,3].map(i=>$('n'+i).value));vals.forEach((v,i)=>{$('n'+i).value=v});updatePriority()};$('startNext').onclick=()=>startNext({practice:!!state.match.practice});$('startNextPractice').onclick=()=>startNext({practice:true});$('closeResult').onclick=()=>{dismissedResultKey=currentResultKey();$('resultModal').classList.add('hidden')};$('editName').addEventListener('input',()=>profileDirty.name=true);$('editRacket').addEventListener('input',()=>profileDirty.racket=true);$('editRacketTension').addEventListener('input',()=>profileDirty.racketTension=true);$('editRacketString').addEventListener('input',()=>profileDirty.racketString=true);$('editBackupRacket').addEventListener('input',()=>profileDirty.backupRacket=true);$('editBackupTension').addEventListener('input',()=>profileDirty.backupTension=true);$('editBackupString').addEventListener('input',()=>profileDirty.backupString=true);$('editNote').addEventListener('input',()=>profileDirty.note=true);$('editPhoto').onchange=async e=>{const file=e.target.files?.[0];if(!file)return;try{pendingAvatar=await compressPhoto(file);refreshProfilePreview()}catch(err){alert(err.message||'照片處理失敗')}e.target.value=''};$('removePhoto').onclick=()=>{pendingAvatar='';refreshProfilePreview()};$('saveEdit').onclick=saveEdit;$('deletePlayer').onclick=()=>{if(!confirm('刪除這位球員？'))return;state.roster=state.roster.filter(p=>p.id!==editId);state.attendance=state.attendance.filter(x=>x!==editId);state.court=state.court.filter(x=>x!==editId);state.waitingQueue=state.waitingQueue.filter(x=>x!==editId);state.queueDraftChosen=state.queueDraftChosen.filter(x=>x!==editId);$('editModal').classList.add('hidden');renderAll();saveSoon()};$('closeEdit').onclick=()=>$('editModal').classList.add('hidden');$('playerSearch').addEventListener('input',renderRoster);$('playerSort').addEventListener('change',renderRoster);document.addEventListener('dblclick',e=>e.preventDefault(),{passive:false});
-function guardUnofficialTouchScoring(event){
-  if(!isHost||matchHasOfficiallyStarted(state.match))return;
-  const target=event.target;
-  if(!scoreSideA.contains(target)&&!scoreSideB.contains(target)&&!$('scoreA').contains(target)&&!$('scoreB').contains(target))return;
-  event.preventDefault();event.stopImmediatePropagation();
-  showScoreRemoteIndicator('請先按播放鍵正式開始',{duration:1600,icon:'▶️'});
-}
-document.addEventListener('click',guardUnofficialTouchScoring,{capture:true});
 $('genderGrouping').onchange=()=>{
   const enabled=$('genderGrouping').value==='1';
   state.rules.genderGroupingEnabled=enabled;state.rules.genderGroupingOffDate=enabled?'':localDateKey();

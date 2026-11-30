@@ -28,28 +28,22 @@ test('new score screens wait for the explicit official start timestamp',()=>{
   assert.match(main,/if\(checkpointMissedOfficialStart\(checkpoint\.liveScore\.match,state\.match\)\)await persistLiveScoreState\(\)/);
 });
 
-test('web score keys need a double press to start and never score while starting',()=>{
-  const handler=main.match(/function handleScoreRemoteCode\(event,code\)\{[\s\S]*?\n\}/)?.[0]||'';
-  assert.match(main,/SCORE_REMOTE_DOUBLE_PRESS_MS=1000/);
-  assert.doesNotMatch(main,/SCORE_REMOTE_DOUBLE_PRESS_MIN_MS/);
-  assert.match(handler,/awaitingOfficialStart[\s\S]*?if\(scoreRemoteStartPressAt&&now-scoreRemoteStartPressAt<=SCORE_REMOTE_DOUBLE_PRESS_MS\)\{scoreRemoteStartPressAt=0;markMatchOfficialStarted\(new Date\(\)\.toISOString\(\)\);return\}\s*scoreRemoteStartPressAt=now;showScoreRemoteIndicator\('再按一下正式開始'/);
-  assert.match(handler,/scoreRemoteStartPressAt=0;\s*if\(performScoreRemoteAction\(action\)\)/);
+test('web score keys score immediately and leave official start as a timeline mark',()=>{
+  const handler=main.match(/function handleScoreRemoteCode\(event,code\)\{[\s\S]*?\n}/)?.[0]||'';
+  assert.doesNotMatch(handler,/awaitingOfficialStart|再按一下正式開始|markMatchOfficialStarted/);
+  assert.match(handler,/if\(performScoreRemoteAction\(action\)\)/);
+  assert.match(main,/function markMatchOfficialStarted\(requestedAt\)[\s\S]*?showScoreRemoteIndicator\('比賽正式開始'/);
+  assert.doesNotMatch(main,/請先按播放鍵正式開始/);
   assert.doesNotMatch(main,/scoreRemotePendingPress|runPendingScoreRemoteAction/);
   for(const source of [activity,service])assert.doesNotMatch(source,/pendingShortPressCount|SHUTTLE_SEQUENCE_MS/);
   assert.match(controller,/updates\.put\("officialStartCommand", command\)/);
   assert.doesNotMatch(controller,/updates\.put\(finished \? "undoFinishedCommand" : "fullscreenCommand"/);
 });
 
-test('remote score commands before the official start only show the double-press hint',()=>{
-  const preStart=main.match(/function handleAndroidPreStartPress\(action,command\)\{[\s\S]*?\n\}/)?.[0]||'';
-  assert.match(preStart,/matchHasOfficiallyStarted\(state\.match\)\)return false/);
-  assert.match(preStart,/pressedAt=timestampMillis\(command\?\.clientCreatedAt\)/);
-  assert.match(preStart,/if\(command\?\.doublePress===true\)\{androidOfficialStartPending=null;markMatchOfficialStarted\(/);
-  assert.doesNotMatch(preStart,/SCORE_REMOTE_DOUBLE_PRESS_MIN_MS/);
-  assert.match(preStart,/if\(gap<=SCORE_REMOTE_DOUBLE_PRESS_MS\)\{androidOfficialStartPending=null;markMatchOfficialStarted\(/);
-  assert.match(preStart,/androidOfficialStartPending=\{matchId:state\.match\.matchId,at\}/);
-  assert.match(preStart,/showScoreRemoteIndicator\('按相機鍵正式開始'/);
-  assert.match(main,/handleAndroidPreStartPress\(action,command\)\)return true;[\s\S]*?performScoreRemoteAction\(action\)/);
+test('remote score commands score before the timeline mark',()=>{
+  assert.match(main,/function handleAndroidPreStartPress\(\)\{return false\}/);
+  assert.doesNotMatch(main,/按相機鍵正式開始|再按一下正式開始/);
+  assert.match(main,/if\(handleAndroidPreStartPress\(action,command\)\)return true;[\s\S]*?performScoreRemoteAction\(action\)/);
   assert.doesNotMatch(main,/handleAndroidOfficialStartPress/);
   const court=main.match(/if\(courtVisible&&\['teamAPlus','teamBPlus'\]\.includes\(action\)\)\{[\s\S]*?return true;/)?.[0]||'';
   assert.doesNotMatch(court,/markMatchOfficialStarted|PreStartPress/);
@@ -64,15 +58,11 @@ test('Android starts officially on one camera press and still gates score-key do
   assert.match(controller,/synchronized boolean consumeCameraAsOfficialStart\(FullscreenCallback callback\)[\s\S]*?ensureMatchListener\(session\);[\s\S]*?beginOfficialStart\(callback\);/);
   assert.match(controller,/return !matchId\.equals\(startRequestedMatchId\) \|\| SystemClock\.uptimeMillis\(\) >= officialStartRetryAt;/);
   assert.doesNotMatch(controller,/refreshOfficialStart/);
-  assert.match(controller,/officialStartGate\.onScorePress\(\s*awaitingOfficialStart\(\), now\)/);
+  assert.doesNotMatch(controller,/officialStartGate\.onScorePress|再按一下正式開始/);
   assert.match(controller,/submitDirect[\s\S]*?submitResolved\(action, callback, inputAt\)/);
-  assert.match(controller,/START_ECHO_SUPPRESS_MS = 500L/);
-  assert.match(controller,/if \(scoreAction && now < suppressScoreUntil\)/);
-  assert.match(controller,/suppressScoreUntil = now \+ START_ECHO_SUPPRESS_MS/);
-  assert.match(main,/function isOfficialStartScoreEcho\(action,command\)\{[\s\S]*?OFFICIAL_START_ECHO_MS/);
+  assert.match(controller,/private synchronized void submitResolved\([\s\S]*?sendAction\(new Request\(action, callback, System.currentTimeMillis\(\), inputAt\)\)/);
+  assert.match(main,/function isOfficialStartScoreEcho\(\)\{return false\}/);
   assert.match(main,/if\(isOfficialStartScoreEcho\(action,command\)\)return true;\s*if\(skipQueuedRepeatPress\(action,command\)\)return true;\s*if\(performScoreRemoteAction\(action\)\)/);
-  assert.match(controller,/WAIT_FOR_SECOND_PRESS\) \{\s*if \(callback != null\) callback\.onComplete\(true, "再按一下正式開始", action\);\s*return;/);
-  assert.match(controller,/OFFICIAL_START\) \{[\s\S]*?startOfficialMatch\(/);
   assert.doesNotMatch(controller,/doublePress|OFFICIAL_START_DOUBLE_PRESS_MS/);
   const remoteAction=activity.match(/private void sendRemoteAction\(VolumeKeyInterpreter\.Action action, long inputAt\) \{[\s\S]*?\n    \}/)?.[0]||'';
   assert.match(remoteAction,/\} else \{\s*return;\s*\}\s*sendScoreAction\(action, inputAt\);/);
@@ -138,9 +128,10 @@ test('result-screen remote next match is scoped to the finished match score keys
   assert.match(main,/else if\(isResultScreenNextMatchPress\(command,action\)\)startNextFromRemote\(\)/);
 });
 
-test('official start is idempotent and scoring waits for it',()=>{
+test('official start still announces and does not block scoring',()=>{
   assert.match(main,/if\(matchHasOfficiallyStarted\(match\)\)\{if\(!officialStartIndicatorVisible\(\)\)showScoreRemoteIndicator\('比賽正式開始',\{duration:2500,icon:'✅',emphasis:'official'\}/);
-  assert.match(main,/if\(!matchHasOfficiallyStarted\(match\)\)\{showScoreRemoteIndicator\('請先按播放鍵正式開始'/);
+  assert.doesNotMatch(main,/請先按播放鍵正式開始/);
+  assert.match(main,/function performScoreRemoteAction\(action\)\{[\s\S]*?match\.rallies\.push/);
   assert.match(controller,/void startOfficialMatch[\s\S]*?long clientCreatedAt = System\.currentTimeMillis\(\)[\s\S]*?command\.put\("clientCreatedAt", clientCreatedAt\)/);
   assert.match(main,/function handleRemoteOfficialStartCommand[\s\S]*?markMatchOfficialStarted\(data\.officialStartCommand\.clientCreatedAt\|\|data\.officialStartCommand\.createdAt\)/);
   assert.match(main,/function handleRemoteFullscreenCommand[\s\S]*?markMatchOfficialStarted\(data\.fullscreenCommand\.clientCreatedAt\|\|data\.fullscreenCommand\.createdAt\)/);
@@ -200,9 +191,9 @@ test('score mode provides a play fallback for official start in both layouts',()
   assert.match(styles,/\.score-view\.immersive-mode #officialStartScore:not\(\.hidden\)\{[^}]*position:fixed;[^}]*right:calc\(62px/);
 });
 
-test('touchscreen scoring cannot bypass the official start timestamp',()=>{
-  assert.match(main,/function guardUnofficialTouchScoring\(event\)[\s\S]*?matchHasOfficiallyStarted\(state\.match\)[\s\S]*?scoreSideA\.contains\(target\)[\s\S]*?\$\('scoreA'\)\.contains\(target\)[\s\S]*?\$\('scoreB'\)\.contains\(target\)[\s\S]*?event\.stopImmediatePropagation\(\)[\s\S]*?請先按播放鍵正式開始/);
-  assert.match(main,/document\.addEventListener\('click',guardUnofficialTouchScoring,\{capture:true\}\)/);
+test('touchscreen scoring works before the timeline mark',()=>{
+  assert.doesNotMatch(main,/guardUnofficialTouchScoring/);
+  assert.match(main,/function addPoint\(team\)\{if\(!isHost\|\|state\.match\.winner!==null\)return;dismissOfficialStartIndicator\(\);state\.match\.rallies\.push\(team\);replay\(\)\}/);
 });
 
 test('an official start pressed before the next match is shown never carries over',()=>{
