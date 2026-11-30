@@ -22,7 +22,7 @@ import { updateAttendanceState } from './attendance.js';
 import { playedParticipantIds } from './session-participants.js';
 import { POLL_SLOT_CAPACITY, activePollDraftSelection, createPollDraft, pollSlotParticipantCount, pollWasFinalized } from './poll.js';
 import { nonVoterPlayerIds, recruitingMessage, recruitingSlots } from './poll-recruiting.js';
-import { activateShuttleTube, adjustSessionShuttleUsage, createShuttleClickGuard, createShuttleTube, enforceLegacyActiveShuttleTube, finishShuttleTube, forgetShuttlePreset, normalizeShuttleTubes, rememberShuttlePreset, restoreShuttleTube, seedShuttlePresets, sessionShuttleTotals, sessionShuttleUsage, setShuttleRemaining, shuttleUnitPrice, softDeleteShuttleTube, updateShuttleTube } from './shuttle-tube.js';
+import { activateShuttleTube, adjustSessionShuttleUsage, createShuttleClickGuard, createShuttleTube, enforceLegacyActiveShuttleTube, finishShuttleTube, forgetShuttlePreset, keepNewerShuttleUsage, normalizeShuttleTubes, rememberShuttlePreset, restoreShuttleTube, seedShuttlePresets, sessionShuttleTotals, sessionShuttleUsage, setShuttleRemaining, shuttleUnitPrice, softDeleteShuttleTube, updateShuttleTube } from './shuttle-tube.js';
 import { addFeats, careerAchievementBadges, longestServeRuns, maxDeficit, normalizeServeRuns, partnerRanking, playerFeats, rivalLists, unseenAchievements } from './player-achievements.js';
 import { normalizePlayerType } from './player-membership.js';
 import { PLAYER_GENDER_MALE, normalizePlayerGender, playerGenderLabel } from './player-gender.js';
@@ -2265,6 +2265,7 @@ function applyState(data){
   }
   if(canApplyMatch(next.match)&&(Number(next.lineupRevision)||0)<(Number(state.lineupRevision)||0))keepNewerLineup(next);
   next.match=keepOfficialStart(state.match,next.match);
+  if(isHost){const kept=keepNewerShuttleUsage(state.shuttleTubes,next.shuttleTubes);next.shuttleTubes=kept.tubes;if(kept.keptLocal)queueMicrotask(()=>saveShuttleChange())}
   next.rules=keepGenderGroupingDuringMatch(state.rules,next.rules,{host:isHost,matchOpen:!!state.match?.active&&state.match?.winner==null,dateKey:localDateKey()});
   state=next;
   if(requestedAndroidRemote)scheduleAndroidRemoteRender(true);else{applying=true;renderAll();applying=false}
@@ -3184,15 +3185,10 @@ function renderFinishedMatchResult(){
   $('finalScore').textContent=`${m.scores[0]}：${m.scores[1]}`;
   updateUseShuttleButtons();
 }
-const COURT_FLIP_KEY='bcmScoreCourtFlipV1';
-function courtFlipped(){try{return localStorage.getItem(COURT_FLIP_KEY)==='1'}catch{return false}}
-function toggleCourtFlip(){try{localStorage.setItem(COURT_FLIP_KEY,courtFlipped()?'0':'1')}catch{}renderScore()}
 function renderScore(){
   noteDisplayedMatch();
-  const m=state.match,flipped=courtFlipped();
+  const m=state.match;
   renderPracticeMatch();
-  $('scoreView').classList.toggle('court-flipped',flipped);
-  $('courtFlipToggle')?.setAttribute('aria-pressed',flipped?'true':'false');
   $('scoreView').classList.toggle('singles-match',normalizeMatchFormat(m.format)===MATCH_FORMAT_SINGLES);
   $('scoreView').dataset.scoreFont=normalizeScoreFont(m.scoreFont);
   const scoreAEl=$('scoreA'),scoreBEl=$('scoreB');
@@ -3222,8 +3218,8 @@ function renderScore(){
     const serverSide=m.scores[t]%2===0?1:0;
     const singles=normalizeMatchFormat(m.format)===MATCH_FORMAT_SINGLES;
     const serverIndex=singles?0:(positions[serverSide]??0);
-    // Team B faces Team A, so the same court side is the opposite row. The mirror reverses both columns.
-    const displaySides=singles?[0]:(t===0)!==flipped?[0,1]:[1,0];
+    // Team B faces Team A, so the same court side is the opposite row.
+    const displaySides=singles?[0]:t===0?[0,1]:[1,0];
     box.innerHTML=displaySides.map(sideIndex=>{
       const i=singles?0:(positions[sideIndex]??sideIndex);
       const id=ids[i];
@@ -3590,9 +3586,10 @@ function shuttleTubeTime(value){
 function sessionPlayedParticipantIds(dateKey=localDateKey()){return playedParticipantIds((state.history||[]).filter(match=>historyDate(match)===dateKey))}
 function shuttleParticipantCount(){return sessionPlayedParticipantIds().length}
 function activeShuttleTube(){return normalizeShuttleTubes(state.shuttleTubes).find(tube=>tube.status==='active')||null}
-function shuttleUsageSessionKey(){return currentSessionEvent()?.id||`date:${localDateKey()}`}
-function currentSessionShuttleUsage(tube){return sessionShuttleUsage(tube,shuttleUsageSessionKey())}
-function currentSessionShuttleTotals(){return sessionShuttleTotals(state.shuttleTubes,shuttleUsageSessionKey())}
+function shuttleSessionQuery(){const event=currentSessionEvent(),dateKey=`date:${event?.date||localDateKey()}`,key=event?.id||dateKey;return{key,aliases:[...new Set([key,dateKey].filter(Boolean))]}}
+function currentSessionShuttleUsage(tube){const {key,aliases}=shuttleSessionQuery();return sessionShuttleUsage(tube,key,aliases)}
+function currentSessionShuttleTotals(){const {key,aliases}=shuttleSessionQuery();return sessionShuttleTotals(state.shuttleTubes,key,aliases)}
+function adjustCurrentSessionShuttle(tube,delta){const {key,aliases}=shuttleSessionQuery();return adjustSessionShuttleUsage(tube,delta,key,aliases)}
 function currentSessionEvent(){return normalizeNextEvents(state).find(event=>event.date===localDateKey())||null}
 function sessionCombinedCosts(event=currentSessionEvent()){
   const applies=!!event&&event.date===localDateKey(),{used,cost:shuttleTotal}=currentSessionShuttleTotals(),players=shuttleParticipantCount(),rentalTotal=wholeAmount(event?.rentalTotal),share=calculateCombinedPerPersonFee(rentalTotal,shuttleTotal,players);
@@ -3613,7 +3610,7 @@ function useOneShuttle({source='button'}={}){
     if(source==='remote')showScoreRemoteIndicator(tube?'目前球桶已用完':'請先啟用球桶');
     return false;
   }
-  state.shuttleTubes=normalizeShuttleTubes(state.shuttleTubes.map(row=>row.id===tube.id?adjustSessionShuttleUsage(row,-1,shuttleUsageSessionKey()):row));
+  state.shuttleTubes=normalizeShuttleTubes(state.shuttleTubes.map(row=>row.id===tube.id?adjustCurrentSessionShuttle(row,-1):row));
   const updated=activeShuttleTube();
   syncShuttleCostNotice(updated);updateUseShuttleButtons();renderShuttleTubeManager();saveShuttleChange();
   showScoreRemoteIndicator(`已使用 1 顆球｜剩餘 ${updated.remainingShuttles} 顆`,{duration:2000,icon:'🏸'});
@@ -3626,14 +3623,14 @@ function returnOneShuttle({source='button'}={}){
     if(source==='remote')showScoreRemoteIndicator('本場沒有可加回的球',{duration:2000,icon:'🏸'});
     return false;
   }
-  state.shuttleTubes=normalizeShuttleTubes(state.shuttleTubes.map(row=>row.id===tube.id?adjustSessionShuttleUsage(row,1,shuttleUsageSessionKey()):row));
+  state.shuttleTubes=normalizeShuttleTubes(state.shuttleTubes.map(row=>row.id===tube.id?adjustCurrentSessionShuttle(row,1):row));
   const updated=activeShuttleTube();
   syncShuttleCostNotice(updated);updateUseShuttleButtons();renderShuttleTubeManager();saveShuttleChange();
   showScoreRemoteIndicator(`已加回 1 顆球｜剩餘 ${updated.remainingShuttles} 顆`,{duration:2000,icon:'↩️🏸'});
   return true;
 }
 // Lite sync skips room writes during an open match, and the next room snapshot would restore the old shuttle count.
-function saveShuttleChange(){if(isHost&&roomRef)void saveNow().catch(()=>saveSoon())}
+function saveShuttleChange(attempt=0){if(!isHost||!roomRef||attempt>4)return;if(applying){setTimeout(()=>saveShuttleChange(attempt),50);return}void saveNow().catch(()=>setTimeout(()=>saveShuttleChange(attempt+1),400))}
 function refreshSessionFeeAmount(){
   const event=currentSessionEvent();
   if(!event?.sessionFee)return;
@@ -3684,7 +3681,7 @@ function renderShuttleTubeManager(){
   all('[data-shuttle-delta]').forEach(button=>button.onclick=freshShuttleClick(()=>{
     if(!isHost)return;
     const tubeId=button.dataset.shuttleTube,delta=Number(button.dataset.shuttleDelta)||0;
-    state.shuttleTubes=normalizeShuttleTubes(tubes.map(tube=>tube.id===tubeId?adjustSessionShuttleUsage(tube,delta,shuttleUsageSessionKey()):tube));
+    state.shuttleTubes=normalizeShuttleTubes(tubes.map(tube=>tube.id===tubeId?adjustCurrentSessionShuttle(tube,delta):tube));
     const updated=state.shuttleTubes.find(tube=>tube.id===tubeId);
     syncShuttleCostNotice(updated);updateUseShuttleButtons();renderShuttleTubeManager();saveShuttleChange();
   }));
@@ -4277,7 +4274,6 @@ refreshAppButtons.forEach(button=>button.onclick=()=>{refreshAppButtons.forEach(
 const fullscreenScoreBtn=$('fullscreenScore'),fullscreenScoreView=$('scoreView');
 const officialStartScoreBtn=$('officialStartScore');
 officialStartScoreBtn.onclick=()=>{if(!markMatchOfficialStarted())showScoreRemoteIndicator('目前無法正式開始',{duration:1600,icon:'▶️'})};
-$('courtFlipToggle').onclick=toggleCourtFlip;
 const SCORE_THEME_KEY='bcmScoreThemeV1';
 const SCORE_RANDOM_THEME_KEY='bcmRandomScoreThemeV1';
 const SCORE_THEMES=new Set(['suisei-2023-09','suisei-2024-07','suisei-2026-01','gbc-grass','pudding-pattern','pudding-hug','pudding-collection','sanrio-party','three-eyed-pattern','vspo-hbl','blue-stage','the-star','vspo','vspo-snut','happy-panda','pudding-puppy','bow-kitty','girls-band','girls-band-fashion','jujutsu']);

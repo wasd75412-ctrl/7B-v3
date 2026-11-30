@@ -61,5 +61,8 @@ public final class P4GestureInterpreterTest {
         assertFalse(P4GestureInterpreter.isOfficialStartKey("P4 Consumer Control", KeyEvent.KEYCODE_POWER));
         assertFalse(P4GestureInterpreter.isOfficialStartKey("YUNTENG Consumer Control", KeyEvent.KEYCODE_VOLUME_DOWN));
         assertFalse(P4GestureInterpreter.isOfficialStartKey("YUNTENG Consumer Control", KeyEvent.KEYCODE_VOLUME_UP));
+        assertTrue(P4GestureInterpreter.isOfficialStartKey("Consumer Control", KeyEvent.KEYCODE_VOLUME_DOWN, true));
+        assertFalse(P4GestureInterpreter.isOfficialStartKey("Consumer Control", KeyEvent.KEYCODE_VOLUME_DOWN));
+        assertFalse(P4GestureInterpreter.isOfficialStartKey("Consumer Control", KeyEvent.KEYCODE_VOLUME_DOWN, false));
     }
 }

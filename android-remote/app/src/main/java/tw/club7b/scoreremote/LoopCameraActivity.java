@@ -247,10 +247,15 @@ public final class LoopCameraActivity extends ComponentActivity {
     }
 
     private boolean consumeP4Key(android.view.KeyEvent event) {
-        if (event == null || event.getDevice() == null
-                || !P4GestureInterpreter.isP4Name(event.getDevice().getName())) return false;
+        if (event == null || event.getDevice() == null) return false;
+        String name = event.getDevice().getName();
+        boolean namedP4 = P4GestureInterpreter.isP4Name(name);
+        boolean recoveredStart = !namedP4
+                && !PhoneKeySource.isBuiltIn(event.getDevice())
+                && P4GestureInterpreter.isOfficialStartKey(name, event.getKeyCode(), P4GestureInterpreter.p4Connected());
+        if (!namedP4 && !recoveredStart) return false;
         if (event.getAction() == android.view.KeyEvent.ACTION_DOWN && event.getRepeatCount() == 0
-                && P4GestureInterpreter.isOfficialStartKey(event.getDevice().getName(), event.getKeyCode())) {
+                && (P4GestureInterpreter.isOfficialStartKey(name, event.getKeyCode()) || recoveredStart)) {
             if (remoteScoreController == null) remoteScoreController = new BackgroundScoreController(this);
             remoteScoreController.startOfficialMatch((success, message) -> handler.post(() ->
                     Toast.makeText(LoopCameraActivity.this, message, Toast.LENGTH_SHORT).show()));

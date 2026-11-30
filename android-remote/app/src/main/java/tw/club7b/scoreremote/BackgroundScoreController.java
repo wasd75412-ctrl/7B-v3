@@ -259,9 +259,9 @@ private synchronized void clearStartRequest(String requestedMatchId) {
                 startRequestedMatchId = "";
                 officialStartRetryAt = Long.MIN_VALUE;
             }
-        } else if (!nextActive || nextFinished) {
+        } else if (!nextActive || nextFinished || !startedNow) {
             matchStarted = false;
-        } else if (startedNow) {
+        } else {
             if (!matchStarted) suppressScoreUntil = Math.max(suppressScoreUntil, now + START_ECHO_SUPPRESS_MS);
             matchStarted = true;
         }

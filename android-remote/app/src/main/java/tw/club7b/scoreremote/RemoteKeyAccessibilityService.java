@@ -41,14 +41,20 @@ public final class RemoteKeyAccessibilityService extends AccessibilityService {
 
     @Override
     protected boolean onKeyEvent(KeyEvent event) {
-        if (event != null && event.getDevice() != null
-                && P4GestureInterpreter.isP4Name(event.getDevice().getName())) {
-            if (RemoteKeyRelay.dispatch(event)) return true;
-            if (event.getAction() == KeyEvent.ACTION_DOWN && event.getRepeatCount() == 0
-                    && P4GestureInterpreter.isOfficialStartKey(event.getDevice().getName(), event.getKeyCode())) {
-                sendBackgroundOfficialStart();
+        if (event != null && event.getDevice() != null) {
+            String name = event.getDevice().getName();
+            boolean namedP4 = P4GestureInterpreter.isP4Name(name);
+            boolean recoveredStart = !namedP4
+                    && !PhoneKeySource.isBuiltIn(event.getDevice())
+                    && P4GestureInterpreter.isOfficialStartKey(name, event.getKeyCode(), P4GestureInterpreter.p4Connected());
+            if (namedP4 || recoveredStart) {
+                if (RemoteKeyRelay.dispatch(event)) return true;
+                if (event.getAction() == KeyEvent.ACTION_DOWN && event.getRepeatCount() == 0
+                        && (P4GestureInterpreter.isOfficialStartKey(name, event.getKeyCode()) || recoveredStart)) {
+                    sendBackgroundOfficialStart();
+                }
+                return true;
             }
-            return true;
         }
         if (event == null) return false;
         int keyCode = event.getKeyCode();
