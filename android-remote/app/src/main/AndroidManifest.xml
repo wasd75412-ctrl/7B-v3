@@ -41,7 +41,7 @@
         </activity>
         <activity
             android:name=".LoopCameraActivity"
-            android:configChanges="keyboard|keyboardHidden|orientation|screenSize|smallestScreenSize|screenLayout"
+            android:configChanges="keyboard|keyboardHidden|orientation|screenSize|smallestScreenSize|screenLayout|density|uiMode"
             android:launchMode="singleTop"
             android:exported="false"
             android:screenOrientation="portrait" />

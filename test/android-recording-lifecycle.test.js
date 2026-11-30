@@ -48,7 +48,7 @@ test('recovers recording after transient CameraX finalization and only clears it
   assert.match(destroy,/if \(explicitExit\) RemoteSessionStore\.setRecordingEnabled\(this, false\)/);
   assert.match(destroy,/releaseRecordingExecutorLater\(RECORDING_EXECUTOR_FALLBACK_MS\)/);
   assert.doesNotMatch(destroy,/recordingExecutor\.shutdown\(\)/);
-  assert.match(manifest,/android:name="\.LoopCameraActivity"[\s\S]*?smallestScreenSize\|screenLayout/);
+  assert.match(manifest,/android:name="\.LoopCameraActivity"[\s\S]*?smallestScreenSize\|screenLayout\|density\|uiMode/);
   assert.match(camera,/void exitRecording\([\s\S]*?setRecordingEnabled\(this, false\)/);
 });
 
