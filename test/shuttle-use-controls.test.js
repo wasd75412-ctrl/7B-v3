@@ -48,7 +48,12 @@ test('shows one-shuttle controls in scoring and next-match result views plus das
   assert.match(html,/id="resultShuttleBar"[^>]*class="result-shuttle host-only is-off"/);
   assert.match(html,/id="resultShuttleUsed"/);
   assert.match(html,/id="resultShuttleRemaining"/);
-  assert.match(main,/function applyResultShuttleUsed\(/);
+  assert.match(main,/function applySessionShuttleUsed\(/);
+  assert.match(main,/function applyResultShuttleUsed\(\)\{applySessionShuttleUsed\(\$\('resultShuttleUsed'\)\)\}/);
+  assert.match(main,/data-session-shuttle-used/);
+  assert.match(main,/input\.addEventListener\('change',\(\)=>applySessionShuttleUsed\(input\)\)/);
+  assert.match(styles,/#app \.next-event-card \.next-event-shuttle-usage input\{[^}]*min-height:40px/);
+  assert.match(styles,/#app \.next-event-card label\.next-event-shuttle-usage\{[^}]*white-space:nowrap/);
   assert.match(main,/function applyResultShuttleRemaining\(/);
   assert.match(main,/setSessionShuttleUsage\(edit\.tube,next-edit\.otherUsed,key,aliases\)/);
   assert.match(main,/setSessionShuttleRemaining\(edit\.tube,next,key,aliases\)/);
@@ -142,6 +147,8 @@ test('YUNTENG remote support is removed and the camera key only starts the match
   assert.match(cameraActivity,/if \(keyCode == android\.view\.KeyEvent\.KEYCODE_CAMERA\) \{\s*handleRecordingCameraKey\(event\);/);
   assert.doesNotMatch(cameraActivity,/sendRecordingCameraAction|recordingCameraCallbacks/);
 });
+
+
 
 
 
