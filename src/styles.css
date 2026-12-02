@@ -2783,6 +2783,8 @@ body:before{
 #app .next-event-card .next-event-payment{border-color:rgba(24,117,162,.18);background:rgba(215,241,250,.72);color:#0d668c}
 #app .next-event-card .next-event-fee-amount{margin-left:.18em;color:#a23f12;font-size:1.18em;font-weight:1000}
 #app .next-event-card .next-event-shuttle-usage{border-color:rgba(24,117,162,.18);background:rgba(255,255,255,.82);color:#0d668c}
+#app .next-event-card label.next-event-shuttle-usage{align-items:center;white-space:nowrap}
+#app .next-event-card .next-event-shuttle-usage input{width:4.2rem;min-height:40px;margin:0 6px;padding:2px 6px;border:1px solid rgba(24,117,162,.35);border-radius:10px;background:#fff;color:#0d668c;-webkit-text-fill-color:#0d668c;font:inherit;font-weight:1000;text-align:center}
 #app .admin-announcement,#app .poll-deadline-card{box-shadow:0 12px 28px rgba(105,80,23,.08)}
 #app .leader-card.hot{border-color:rgba(238,122,63,.24);background:linear-gradient(135deg,rgba(255,250,246,.96),rgba(255,231,214,.88));color:#663517;box-shadow:0 12px 27px rgba(142,73,29,.08)}
 

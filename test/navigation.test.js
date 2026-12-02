@@ -294,7 +294,7 @@ test('keeps and renders multiple upcoming events without overwriting older annou
   assert.match(mainSource,/tx\.update\(roomRef,\{nextEvent:finalEvent,nextEvents/);
   assert.match(mainSource,/state\.nextEvents=events\.filter\(event=>event\.id!==target\.id\);state\.nextEvent=primaryNextEvent/);
   assert.match(mainSource,/events\.map\(e=>\{const participantIds=[\s\S]*?costs=sessionCombinedCosts\(e\)[\s\S]*?perPersonFee=e\.sessionFee\?\.amount\|\|\(costs\.applies\?costs\.share:wholeAmount\(e\.perPersonFee\)\),\{transferBankCode,transferAccount\}=cleanTransferDetails\(e\)/);
-  assert.match(mainSource,/shuttleUsage=costs\.applies\?`<div class="next-event-shuttle-usage">🏸 本場使用 \$\{formatMoney\(costs\.used\)\} 顆<\/div>`:''/);
+  assert.match(mainSource,/shuttleEdit=costs\.applies&&isHost\?sessionShuttleEditState\(\):null,shuttleUsage=!costs\.applies\?'':shuttleEdit\?`<label class="next-event-shuttle-usage">🏸 本場使用 <input class="next-event-shuttle-used"[^>]*data-session-shuttle-used value="\$\{shuttleEdit\.used\}"> 顆<\/label>`:`<div class="next-event-shuttle-usage">🏸 本場使用 \$\{formatMoney\(costs\.used\)\} 顆<\/div>`/);
   assert.match(mainSource,/payment=perPersonFee\?`<div class="next-event-payment">場租及球費 <strong class="next-event-fee-amount">\$\{formatMoney\(perPersonFee\)\} 元<\/strong><\/div>`:''/);
   assert.match(mainSource,/data-copy-next-event="\$\{esc\(e\.id\)\}">複製帳號<\/button>/);
   assert.doesNotMatch(mainSource,/>只複製帳號<\/button>/);
@@ -657,6 +657,7 @@ test('waits for host player edits to sync before reporting success',()=>{
   const saveEditSource=mainSource.match(/async function saveEdit\(\)\{[\s\S]*?\n\}/)?.[0]||'';
   assert.match(saveEditSource,/if\(isHost\)\{Object\.assign\(p,updated\);renderAll\(\);await saveNow\(\)\}/);
 });
+
 
 
 
