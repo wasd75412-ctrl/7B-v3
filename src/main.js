@@ -22,7 +22,7 @@ import { updateAttendanceState } from './attendance.js';
 import { playedParticipantIds } from './session-participants.js';
 import { POLL_SLOT_CAPACITY, activePollDraftSelection, createPollDraft, pollSlotParticipantCount, pollWasFinalized } from './poll.js';
 import { nonVoterPlayerIds, recruitingMessage, recruitingSlots } from './poll-recruiting.js';
-import { activateShuttleTube, adjustSessionShuttleUsage, createShuttleClickGuard, createShuttleTube, enforceLegacyActiveShuttleTube, finishShuttleTube, forgetShuttlePreset, keepNewerShuttleUsage, normalizeShuttleTubes, rememberShuttlePreset, restoreShuttleTube, seedShuttlePresets, sessionShuttleTotals, sessionShuttleUsage, setShuttleRemaining, shuttleUnitPrice, softDeleteShuttleTube, updateShuttleTube } from './shuttle-tube.js';
+import { activateShuttleTube, adjustSessionShuttleUsage, createShuttleClickGuard, createShuttleTube, enforceLegacyActiveShuttleTube, finishShuttleTube, forgetShuttlePreset, keepNewerShuttleUsage, normalizeShuttleTubes, rememberShuttlePreset, restoreShuttleTube, seedShuttlePresets, sessionShuttleTotals, sessionShuttleUsage, setSessionShuttleRemaining, setSessionShuttleUsage, setShuttleRemaining, shuttleUnitPrice, softDeleteShuttleTube, updateShuttleTube } from './shuttle-tube.js';
 import { addFeats, careerAchievementBadges, longestServeRuns, maxDeficit, normalizeServeRuns, partnerRanking, playerFeats, rivalLists, unseenAchievements } from './player-achievements.js';
 import { normalizePlayerType } from './player-membership.js';
 import { PLAYER_GENDER_MALE, normalizePlayerGender, playerGenderLabel } from './player-gender.js';
@@ -3580,6 +3580,53 @@ function updateUseShuttleButtons(){
     $(id).title=tube?`${tube.name}｜剩餘 ${tube.remainingShuttles} 顆`:'請先啟用球桶';
   }
   if($('resultReturnShuttle'))$('resultReturnShuttle').disabled=!isHost||!tube||currentSessionShuttleUsage(tube)<=0||tube.remainingShuttles>=tube.totalShuttles;
+  refreshResultShuttleEditor();
+}
+function sessionShuttleEditState(){
+  const tube=activeShuttleTube();
+  if(!tube)return null;
+  const {used}=currentSessionShuttleTotals(),activeUsed=currentSessionShuttleUsage(tube),otherUsed=Math.max(0,used-activeUsed),maxActive=Math.min(100,activeUsed+tube.remainingShuttles);
+  return{tube,used,activeUsed,otherUsed,min:otherUsed,max:otherUsed+maxActive,remaining:tube.remainingShuttles,total:tube.totalShuttles};
+}
+function refreshResultShuttleEditor(){
+  const bar=$('resultShuttleBar');
+  if(!bar)return;
+  const edit=sessionShuttleEditState();
+  bar.classList.toggle('is-off',!isHost||!edit);
+  if(!edit)return;
+  const usedInput=$('resultShuttleUsed'),remainInput=$('resultShuttleRemaining');
+  if(usedInput){
+    usedInput.min=String(edit.min);usedInput.max=String(edit.max);usedInput.disabled=!isHost;
+    if(document.activeElement!==usedInput)usedInput.value=String(edit.used);
+  }
+  if(remainInput){
+    remainInput.min='0';remainInput.max=String(edit.total);remainInput.disabled=!isHost;
+    if(document.activeElement!==remainInput)remainInput.value=String(edit.remaining);
+  }
+}
+function commitSessionShuttle(tube,nextTube){
+  state.shuttleTubes=normalizeShuttleTubes(state.shuttleTubes.map(row=>row.id===tube.id?nextTube:row));
+  syncShuttleCostNotice(activeShuttleTube());updateUseShuttleButtons();renderShuttleTubeManager();saveShuttleChange();
+}
+function applyResultShuttleUsed(){
+  if(!isHost)return;
+  const edit=sessionShuttleEditState(),input=$('resultShuttleUsed');
+  if(!edit||!input)return;
+  const raw=String(input.value).trim(),next=Number(raw);
+  if(!/^\d+$/.test(raw)||next<edit.min||next>edit.max){input.value=String(edit.used);return alert(`本場使用可設為 ${edit.min}～${edit.max} 顆。`);}
+  if(next===edit.used)return;
+  const {key,aliases}=shuttleSessionQuery();
+  commitSessionShuttle(edit.tube,setSessionShuttleUsage(edit.tube,next-edit.otherUsed,key,aliases));
+}
+function applyResultShuttleRemaining(){
+  if(!isHost)return;
+  const edit=sessionShuttleEditState(),input=$('resultShuttleRemaining');
+  if(!edit||!input)return;
+  const raw=String(input.value).trim(),next=Number(raw);
+  if(!/^\d+$/.test(raw)||next<0||next>edit.total){input.value=String(edit.remaining);return alert(`剩餘可設為 0～${edit.total} 顆。`);}
+  if(next===edit.remaining)return;
+  const {key,aliases}=shuttleSessionQuery();
+  commitSessionShuttle(edit.tube,setSessionShuttleRemaining(edit.tube,next,key,aliases));
 }
 function useOneShuttle({source='button'}={}){
   if(!isHost)return false;
@@ -4088,6 +4135,9 @@ $('packingReminderMinutes').onchange=event=>updatePackingReminder(true,Number(ev
 $('scoreUseShuttle').onclick=()=>useOneShuttle();
 $('resultUseShuttle').onclick=()=>useOneShuttle();
 $('resultReturnShuttle').onclick=()=>returnOneShuttle();
+$('resultShuttleUsed')?.addEventListener('change',applyResultShuttleUsed);
+$('resultShuttleRemaining')?.addEventListener('change',applyResultShuttleRemaining);
+for(const id of ['resultShuttleUsed','resultShuttleRemaining'])$(id)?.addEventListener('keydown',event=>{if(event.key==='Enter'){event.preventDefault();event.currentTarget.blur()}});
 $('closeShuttleTubeManager').onclick=()=>$('shuttleTubeModal').classList.add('hidden');
 $('createShuttleTube').onclick=createNewShuttleTube;
 $('shuttleTubePrice').addEventListener('keydown',event=>{if(event.key==='Enter'){event.preventDefault();createNewShuttleTube()}});

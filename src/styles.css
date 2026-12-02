@@ -5025,6 +5025,10 @@ body>#birthdayWishModal .birthday-wish-card{
 #resultModal .result-tools .btn{min-width:58px;min-height:54px;padding:10px 14px;font-size:1.18rem}
 #resultModal .result-main-actions{display:grid;grid-template-columns:1fr 1fr 1fr;gap:14px;margin-top:18px}
 #resultModal .result-main-actions .btn{min-height:72px;padding:16px 22px;font-size:1.3rem}
+#resultModal .result-shuttle{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-top:14px;padding:10px 14px;border:1px solid rgba(255,255,255,.16);border-radius:14px;background:rgba(255,255,255,.06);font-weight:900}
+#resultModal .result-shuttle.is-off{display:none}
+#resultModal .result-shuttle label{display:flex;align-items:center;gap:8px;margin:0}
+#resultModal .result-shuttle input{width:4.6rem;min-height:46px;padding:6px 8px;border:1px solid rgba(255,255,255,.28);border-radius:12px;background:#f4fbff;color:#102f49;-webkit-text-fill-color:#102f49;font-size:1.25rem;font-weight:1000;text-align:center}
 #resultModal .result-footer{display:flex;align-items:center;justify-content:flex-end;gap:10px;margin-top:14px}
 #resultModal #resultEndSessionBtn{margin-left:0}
 #resultModal .next-team{color:#102f49}

@@ -15,6 +15,8 @@ import {
   seedShuttlePresets,
   sessionShuttleTotals,
   sessionShuttleUsage,
+  setSessionShuttleRemaining,
+  setSessionShuttleUsage,
   setShuttlePaymentStatus,
   setShuttlePayment,
   setShuttleRemaining,
@@ -239,3 +241,27 @@ test('keeps a newer local shuttle count when a stale snapshot arrives',()=>{
   assert.equal(kept.tubes[0].sessionUsedShuttles,2);
   assert.equal(kept.tubes[0].remainingShuttles,10);
 });
+
+test('edits session shuttle usage and moves the remaining stock with it',()=>{
+  const tube=createShuttleTube({id:'tube',name:'AS-30',price:960,status:'active'});
+  const used=setSessionShuttleUsage(tube,4,'event-today');
+  assert.equal(used.sessionUsedShuttles,4);
+  assert.equal(used.remainingShuttles,8);
+  assert.equal(used.sessionUsageRevision,1);
+  const corrected=setSessionShuttleUsage({...used,remainingShuttles:12},1,'event-today');
+  assert.equal(corrected.sessionUsedShuttles,1);
+  assert.equal(corrected.remainingShuttles,12);
+  const restocked=setSessionShuttleRemaining(used,12,'event-today');
+  assert.equal(restocked.remainingShuttles,12);
+  assert.equal(restocked.sessionUsedShuttles,0);
+  const consumed=setSessionShuttleRemaining(restocked,9,'event-today');
+  assert.equal(consumed.remainingShuttles,9);
+  assert.equal(consumed.sessionUsedShuttles,3);
+  const unchanged=setSessionShuttleUsage(used,4,'event-today');
+  assert.equal(unchanged.sessionUsedShuttles,4);
+  assert.equal(unchanged.remainingShuttles,8);
+  assert.equal(unchanged.sessionUsageRevision,used.sessionUsageRevision);
+});
+
+
+
