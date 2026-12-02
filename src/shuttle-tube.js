@@ -25,6 +25,40 @@ export function sessionShuttleTotals(tubes=[],sessionKey='',aliases=[]){
   },{used:0,cost:0});
 }
 
+export function setSessionShuttleUsage(tube,nextUsed=0,sessionKey='',aliases=[]){
+  const normalized=normalizeShuttleTubes([tube])[0];
+  if(!normalized)return normalized;
+  const key=cleanText(sessionKey,180)||cleanText(normalized.sessionUsageKey,180);
+  const current=sessionShuttleUsage(normalized,key,aliases);
+  const target=clamp(nextUsed,0,100);
+  const remainingShuttles=clamp(normalized.remainingShuttles-(target-current),0,normalized.totalShuttles);
+  if(target===current&&remainingShuttles===normalized.remainingShuttles&&key===normalized.sessionUsageKey)return normalized;
+  return{
+    ...normalized,
+    remainingShuttles,
+    sessionUsedShuttles:target,
+    sessionUsageKey:key,
+    sessionUsageRevision:Math.max(0,Math.round(Number(normalized.sessionUsageRevision)||0))+1
+  };
+}
+
+export function setSessionShuttleRemaining(tube,nextRemaining=0,sessionKey='',aliases=[]){
+  const normalized=normalizeShuttleTubes([tube])[0];
+  if(!normalized)return normalized;
+  const key=cleanText(sessionKey,180)||cleanText(normalized.sessionUsageKey,180);
+  const current=sessionShuttleUsage(normalized,key,aliases);
+  const remainingShuttles=clamp(nextRemaining,0,normalized.totalShuttles);
+  const sessionUsedShuttles=clamp(current+(normalized.remainingShuttles-remainingShuttles),0,100);
+  if(remainingShuttles===normalized.remainingShuttles&&sessionUsedShuttles===current&&key===normalized.sessionUsageKey)return normalized;
+  return{
+    ...normalized,
+    remainingShuttles,
+    sessionUsedShuttles,
+    sessionUsageKey:key,
+    sessionUsageRevision:Math.max(0,Math.round(Number(normalized.sessionUsageRevision)||0))+1
+  };
+}
+
 export function adjustSessionShuttleUsage(tube,remainingDelta=0,sessionKey='',aliases=[]){
   const normalized=normalizeShuttleTubes([tube])[0],delta=Math.round(Number(remainingDelta)||0);
   if(!normalized)return normalized;

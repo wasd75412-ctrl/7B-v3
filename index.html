@@ -406,6 +406,7 @@
     <div class="result-tools"><button id="shuffleNext" class="btn host-only" aria-label="再次完全隨機" title="再次完全隨機">🎲</button><button id="resultReturnShuttle" class="btn host-only" aria-label="加回一顆球" title="加回一顆球">+1</button><button id="resultUseShuttle" class="btn host-only" aria-label="使用一顆球" title="使用一顆球">−1</button><button id="closeResult" class="btn" aria-label="回到場上" title="回到場上">✕</button></div>
   </div>
   <div id="nextMatchLayout" class="next-grid"><div class="next-team a"><h3>A隊</h3><div class="slot"><select id="n0"></select></div><div class="slot doubles-only"><select id="n1"></select></div></div><div class="next-team b"><h3>B隊</h3><div class="slot"><select id="n2"></select></div><div class="slot doubles-only"><select id="n3"></select></div></div></div>
+  <div id="resultShuttleBar" class="result-shuttle host-only is-off"><label>本場使用 <input id="resultShuttleUsed" type="number" min="0" max="100" step="1" inputmode="numeric"> 顆</label><label>剩餘 <input id="resultShuttleRemaining" type="number" min="0" step="1" inputmode="numeric"> 顆</label></div>
   <div class="result-main-actions host-only"><button id="undoFinishedMatch" class="btn danger-outline">撤銷上一分</button><button id="startNextPractice" class="btn practice-match-btn" type="button">練習賽</button><button id="startNext" class="btn primary">下一場</button></div>
   <div class="result-footer"><button id="resultSyncSessionBtn" class="btn host-only" type="button">同步</button><button id="resultEndSessionBtn" class="btn danger-outline host-only">結束球局</button></div>
 </div></div>

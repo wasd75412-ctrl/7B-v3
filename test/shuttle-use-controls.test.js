@@ -45,6 +45,17 @@ test('shows one-shuttle controls in scoring and next-match result views plus das
   assert.doesNotMatch(html,/id="priorityText"/);
   assert.doesNotMatch(main,/\$\('priorityText'\)/);
   assert.match(styles,/#resultModal \.next-team/);
+  assert.match(html,/id="resultShuttleBar"[^>]*class="result-shuttle host-only is-off"/);
+  assert.match(html,/id="resultShuttleUsed"/);
+  assert.match(html,/id="resultShuttleRemaining"/);
+  assert.match(main,/function applyResultShuttleUsed\(/);
+  assert.match(main,/function applyResultShuttleRemaining\(/);
+  assert.match(main,/setSessionShuttleUsage\(edit\.tube,next-edit\.otherUsed,key,aliases\)/);
+  assert.match(main,/setSessionShuttleRemaining\(edit\.tube,next,key,aliases\)/);
+  assert.match(main,/if\(document\.activeElement!==usedInput\)usedInput\.value=String\(edit\.used\)/);
+  assert.match(main,/\$\('resultShuttleUsed'\)\?\.addEventListener\('change',applyResultShuttleUsed\)/);
+  assert.match(styles,/#resultModal \.result-shuttle\{[^}]*display:flex/);
+  assert.match(styles,/#resultModal \.result-shuttle\.is-off\{display:none\}/);
 });
 
 test('persists shuttle changes during lite-sync matches and refreshes the session fee',()=>{
@@ -131,5 +142,6 @@ test('YUNTENG remote support is removed and the camera key only starts the match
   assert.match(cameraActivity,/if \(keyCode == android\.view\.KeyEvent\.KEYCODE_CAMERA\) \{\s*handleRecordingCameraKey\(event\);/);
   assert.doesNotMatch(cameraActivity,/sendRecordingCameraAction|recordingCameraCallbacks/);
 });
+
 
 
