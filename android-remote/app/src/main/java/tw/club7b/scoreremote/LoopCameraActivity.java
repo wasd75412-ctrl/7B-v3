@@ -78,6 +78,7 @@ import java.util.concurrent.atomic.AtomicReference;
 public final class LoopCameraActivity extends ComponentActivity {
     private static final int CAMERA_PERMISSION_REQUEST = 7;
     private static final long RECORDING_RECOVERY_MS = 750L;
+    private static final long RETURN_CONFIRM_MS = 3_000L;
     private static final long RECORDING_EXECUTOR_RELEASE_MS = 5_000L;
     private static final long RECORDING_EXECUTOR_FALLBACK_MS = 120_000L;
     private static final String QUALITY_PREFS = "recording_video_quality";
@@ -104,6 +105,12 @@ public final class LoopCameraActivity extends ComponentActivity {
     private PreviewView previewView;
     private Button qualityButton;
     private Button pauseButton;
+    private Button backButton;
+    private boolean backConfirming;
+    private final Runnable clearBackConfirm = () -> {
+        backConfirming = false;
+        if (backButton != null) backButton.setText("返回");
+    };
     private boolean paused;
     private long pauseStartedAt;
     private final List<long[]> pauses = new ArrayList<>();
@@ -334,27 +341,26 @@ public final class LoopCameraActivity extends ComponentActivity {
         status.setBackgroundColor(0xB0000000);
         FrameLayout.LayoutParams statusParams = new FrameLayout.LayoutParams(-2, -2, Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL);
         recordingStage.addView(status, statusParams);
-        qualityButton = new Button(this);
-        qualityButton.setText(qualityLabel(savedQuality()));
-        prepareActionButton(qualityButton);
-        qualityButton.setOnClickListener(v -> cycleQuality());
-        bar.addView(qualityButton);
-        pauseButton = new Button(this); pauseButton.setText("暫停"); prepareActionButton(pauseButton); pauseButton.setOnClickListener(v -> togglePause()); bar.addView(pauseButton);
-        Button save = new Button(this); save.setText("保存並繼續"); prepareActionButton(save); save.setOnClickListener(v -> saveBroadcastAndContinue()); bar.addView(save);
-        Button close = new Button(this); close.setText("結束"); prepareActionButton(close); close.setOnClickListener(v -> {
-            close.setEnabled(false);
-            close.setText("結束中…");
+        Button saveAndEnd = new Button(this);
+        saveAndEnd.setText("保存並結束");
+        prepareActionButton(saveAndEnd);
+        saveAndEnd.setOnClickListener(v -> {
+            handler.removeCallbacks(clearBackConfirm);
+            backConfirming = false;
+            saveAndEnd.setEnabled(false);
+            saveAndEnd.setText("保存中…");
             exitRecording();
-        }); bar.addView(close);
+        });
+        bar.addView(saveAndEnd);
         bar.setGravity(Gravity.END | Gravity.CENTER_VERTICAL);
         FrameLayout.LayoutParams actionParams = new FrameLayout.LayoutParams(-2, -2, Gravity.TOP | Gravity.END);
         recordingStage.addView(bar, actionParams);
-        Button back = new Button(this);
-        back.setText("返回");
-        prepareActionButton(back);
-        back.setOnClickListener(v -> returnWithoutAction());
+        backButton = new Button(this);
+        backButton.setText("返回");
+        prepareActionButton(backButton);
+        backButton.setOnClickListener(v -> confirmReturn());
         FrameLayout.LayoutParams backParams = new FrameLayout.LayoutParams(-2, -2, Gravity.BOTTOM | Gravity.START);
-        recordingStage.addView(back, backParams);
+        recordingStage.addView(backButton, backParams);
         ViewCompat.setOnApplyWindowInsetsListener(window, (view, windowInsets) -> {
             androidx.core.graphics.Insets systemBars = windowInsets.getInsets(WindowInsetsCompat.Type.systemBars());
             statusParams.bottomMargin = 14 + systemBars.left;
@@ -363,7 +369,7 @@ public final class LoopCameraActivity extends ComponentActivity {
             actionParams.rightMargin = 14 + systemBars.bottom;
             backParams.leftMargin = 22 + systemBars.top;
             backParams.bottomMargin = 14 + systemBars.left;
-            back.setLayoutParams(backParams);
+            backButton.setLayoutParams(backParams);
             bar.setLayoutParams(actionParams);
             return windowInsets;
         });
@@ -461,7 +467,7 @@ public final class LoopCameraActivity extends ComponentActivity {
         String current = selectedQuality(), next = nextQuality(current);
         if (next.equals(current)) return;
         getSharedPreferences(QUALITY_PREFS, MODE_PRIVATE).edit().putString(QUALITY_KEY, next).apply();
-        qualityButton.setText(qualityLabel(next));
+        if (qualityButton != null) qualityButton.setText(qualityLabel(next));
         if (recording == null) {
             if (!rebindSelectedQuality()) status.setText("相機啟動失敗");
             else startRecordingIfVisible();
@@ -476,7 +482,7 @@ public final class LoopCameraActivity extends ComponentActivity {
         if (cameraProvider == null) return false;
         for (String quality : QUALITY_ORDER.subList(QUALITY_ORDER.indexOf(selectedQuality()), QUALITY_ORDER.size())) {
             if (!bindRecording(cameraProvider, cameraQuality(quality))) continue;
-            qualityButton.setText(qualityLabel(quality));
+            if (qualityButton != null) qualityButton.setText(qualityLabel(quality));
             return true;
         }
         return false;
@@ -655,7 +661,7 @@ public final class LoopCameraActivity extends ComponentActivity {
         drawScoreBoard(canvas, viewportLeft, viewportTop, width, height, match);
     }
 
-    /** Uploads wait while the recording screen is open, including between files of 保存並繼續. */
+    /** Uploads wait while the recording screen is open. */
     static boolean isRecordingSessionOpen() {
         return OPEN_SESSIONS.get() > 0;
     }
@@ -805,7 +811,7 @@ public final class LoopCameraActivity extends ComponentActivity {
         if (event instanceof VideoRecordEvent.Pause) {
             paused = true;
             pauseStartedAt = System.currentTimeMillis();
-            pauseButton.setText("繼續");
+            if (pauseButton != null) pauseButton.setText("繼續");
             status.setText("已暫停");
             return;
         }
@@ -897,6 +903,20 @@ public final class LoopCameraActivity extends ComponentActivity {
         } catch (Exception ignored) { }
     }
 
+    private void confirmReturn() {
+        if (abandonRecording || closing) return;
+        if (!backConfirming) {
+            backConfirming = true;
+            backButton.setText("再按一次返回");
+            handler.removeCallbacks(clearBackConfirm);
+            handler.postDelayed(clearBackConfirm, RETURN_CONFIRM_MS);
+            return;
+        }
+        handler.removeCallbacks(clearBackConfirm);
+        backConfirming = false;
+        returnWithoutAction();
+    }
+
     private void returnWithoutAction() {
         if (abandonRecording || closing) return;
         abandonRecording = true;
@@ -947,7 +967,7 @@ public final class LoopCameraActivity extends ComponentActivity {
     }
 
     @Override public void onBackPressed() {
-        returnWithoutAction();
+        confirmReturn();
     }
 
     @Override protected void onResume() {
@@ -991,7 +1011,7 @@ public final class LoopCameraActivity extends ComponentActivity {
     }
 
     @Override protected void onDestroy() {
-        closing = true; handler.removeCallbacks(recoverRecording); handler.removeCallbacks(retryRecordingStart); cancelRecordingCameraLongPress(); if (recording != null) recording.stop();
+        closing = true; handler.removeCallbacks(recoverRecording); handler.removeCallbacks(retryRecordingStart); handler.removeCallbacks(clearBackConfirm); cancelRecordingCameraLongPress(); if (recording != null) recording.stop();
         releaseRecordingExecutorLater(RECORDING_EXECUTOR_FALLBACK_MS);
         if (liveMatchOverlay != null) liveMatchOverlay.close();
         if (remoteScoreController != null) remoteScoreController.release();

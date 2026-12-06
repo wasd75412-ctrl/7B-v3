@@ -24,14 +24,14 @@ test('recording quality can be lowered from 4K and is remembered',()=>{
   assert.match(camera,/return 20_000_000/);
   assert.match(camera,/Quality\.HD/);
   assert.match(camera,/putString\(QUALITY_KEY, next\)/);
-  assert.match(camera,/qualityButton\.setText\(qualityLabel\(savedQuality\(\)\)\)/);
+  assert.doesNotMatch(camera,/qualityButton = new Button/);
 });
 
 test('recording quality only offers what the camera can actually encode and labels the bound quality',()=>{
   assert.match(camera,/Recorder\.getVideoCapabilities\([\s\S]*?getSupportedQualities\(DynamicRange\.SDR\)/);
   assert.match(camera,/cameraProvider = future\.get\(\);\s*loadSupportedQualities\(\);/);
   assert.match(camera,/String current = selectedQuality\(\), next = nextQuality\(current\);/);
-  assert.match(camera,/if \(!bindRecording\(cameraProvider, cameraQuality\(quality\)\)\) continue;\s*qualityButton\.setText\(qualityLabel\(quality\)\);/);
+  assert.match(camera,/if \(!bindRecording\(cameraProvider, cameraQuality\(quality\)\)\) continue;\s*if \(qualityButton != null\) qualityButton\.setText\(qualityLabel\(quality\)\);/);
 });
 
 test('suspends the hidden WebView while native recording stays active',()=>{
@@ -65,7 +65,10 @@ test('opens score broadcast recording and can leave without saving',()=>{
   assert.doesNotMatch(source,/EXTRA_BROADCAST_MODE/);
   assert.match(camera,/MediaStoreOutputOptions/);
   assert.doesNotMatch(camera,/broadcastMode|3 分鐘|三分鐘|saveRecentVideo|openSavedVideo/);
-  assert.match(camera,/back\.setText\("返回"\);\s*prepareActionButton\(back\);\s*back\.setOnClickListener\(v -> returnWithoutAction\(\)\)/);
+  assert.match(camera,/backButton\.setText\("返回"\);\s*prepareActionButton\(backButton\);\s*backButton\.setOnClickListener\(v -> confirmReturn\(\)\)/);
+  assert.match(camera,/RETURN_CONFIRM_MS\s*=\s*3_000L/);
+  assert.match(camera,/backButton\.setText\("再按一次返回"\)/);
+  assert.match(camera,/void confirmReturn\(\)[\s\S]*?if \(!backConfirming\)[\s\S]*?returnWithoutAction\(\)/);
   assert.match(camera,/new FrameLayout\.LayoutParams\(-2, -2, Gravity\.BOTTOM \| Gravity\.START\)/);
   assert.match(camera,/void returnWithoutAction\(\)[\s\S]*?abandonRecording = true;/);
   assert.match(camera,/if \(abandonRecording\) \{[\s\S]*?getContentResolver\(\)\.delete\(savedUri, null, null\)/);
@@ -78,11 +81,11 @@ test('burns the live score only into broadcast recordings at the top-left',()=>{
   assert.match(camera,/names\.setTextSize\(Math\.max\(23f/);
 });
 
-test('saves broadcast video and immediately continues without opening a media viewer',()=>{
-  assert.match(camera,/保存並繼續/);
-  assert.match(camera,/saveBroadcastAndContinue\(\)/);
-  assert.match(camera,/影片已保存，繼續錄影/);
-  assert.match(camera,/broadcastSaveRequested = false;[\s\S]*?scheduleRecordingRecovery\(\)/);
+test('saves the broadcast from the top-right control and leaves without opening a media viewer',()=>{
+  assert.match(camera,/saveAndEnd\.setText\("保存並結束"\)/);
+  assert.match(camera,/new FrameLayout\.LayoutParams\(-2, -2, Gravity\.TOP \| Gravity\.END\)/);
+  assert.match(camera,/saveAndEnd\.setText\("保存中…"\);\s*exitRecording\(\)/);
+  assert.doesNotMatch(camera,/保存並繼續|setOnClickListener\(v -> togglePause\(\)\)|setText\("結束"\)/);
   assert.doesNotMatch(camera,/ACTION_VIEW|openSavedVideo/);
 });
 
@@ -90,7 +93,7 @@ test('keeps recording controls above Android system bars with reliable touch tar
   assert.match(camera,/WindowInsetsCompat\.Type\.systemBars\(\)/);
   assert.match(camera,/14 \+ systemBars\.bottom/);
   assert.match(camera,/setMinHeight\(Math\.round\(56f \* density\)\)/);
-  assert.match(camera,/close\.setEnabled\(false\);\s*close\.setText\("結束中…"\);\s*exitRecording\(\)/);
+  assert.match(camera,/saveAndEnd\.setEnabled\(false\);\s*saveAndEnd\.setText\("保存中…"\);\s*exitRecording\(\)/);
 });
 
 test('publishes the earliest recording start and retries when that write fails',()=>{
@@ -121,9 +124,9 @@ test('uploads start only after the recording screen closes',()=>{
 });
 
 test('pauses and resumes the broadcast recording and keeps pauses out of the timeline',()=>{
-  assert.match(camera,/pauseButton\.setText\("暫停"\);[^\n]*pauseButton\.setOnClickListener\(v -> togglePause\(\)\)/);
+  assert.doesNotMatch(camera,/setOnClickListener\(v -> togglePause\(\)\)/);
   assert.match(camera,/if \(paused\) recording\.resume\(\);\s*else recording\.pause\(\);/);
-  assert.match(camera,/event instanceof VideoRecordEvent\.Pause\) \{\s*paused = true;\s*pauseStartedAt = System\.currentTimeMillis\(\);\s*pauseButton\.setText\("繼續"\);/);
+  assert.match(camera,/event instanceof VideoRecordEvent\.Pause\) \{\s*paused = true;\s*pauseStartedAt = System\.currentTimeMillis\(\);\s*if \(pauseButton != null\) pauseButton\.setText\("繼續"\);/);
   assert.match(camera,/event instanceof VideoRecordEvent\.Resume\) \{\s*closePause\(\);/);
   assert.match(camera,/closePause\(\);\s*List<long\[\]> filePauses = new ArrayList<>\(pauses\);\s*pauses\.clear\(\);/);
   const worker=readFileSync(new URL('../android-remote/app/src/main/java/tw/club7b/scoreremote/YouTubeUploadWorker.java',import.meta.url),'utf8');
@@ -134,4 +137,11 @@ test('keeps the recording status away from the top-left score board',()=>{
   assert.match(camera,/new FrameLayout\.LayoutParams\(-2, -2, Gravity\.BOTTOM \| Gravity\.CENTER_HORIZONTAL\);\s*recordingStage\.addView\(status, statusParams\)/);
   assert.doesNotMatch(camera,/recordingStage\.addView\(status, new FrameLayout\.LayoutParams\(-2, -2, Gravity\.TOP \| Gravity\.START\)\)/);
 });
+
+
+
+
+
+
+
 
