@@ -30,7 +30,8 @@ test('shows one-shuttle controls in scoring and next-match result views plus das
   assert.match(main,/data-shuttle-delta="-1"[^>]*>−1<\/button>/);
   assert.match(main,/data-shuttle-delta="1"[^\n]*?>\+1<\/button>/);
   assert.match(main,/已加回 1 顆球｜剩餘/);
-  assert.match(main,/showScoreRemoteIndicator\(`已使用 1 顆球｜剩餘 \$\{updated\.remainingShuttles\} 顆`,\{duration:2000,icon:'🏸'\}\)/);
+  assert.match(main,/showScoreRemoteIndicator\(`已使用 1 顆球｜剩餘 \$\{updated\.remainingShuttles\} 顆`,\{duration:2500,icon:'🏸',emphasis:'official'\}\)/);
+  assert.match(main,/showScoreRemoteIndicator\(`已加回 1 顆球｜剩餘 \$\{updated\.remainingShuttles\} 顆`,\{duration:2500,icon:'↩️🏸',emphasis:'official'\}\)/);
   assert.match(main,/resultModal&&!resultModal\.classList\.contains\('hidden'\)\?resultModal:\(currentFullscreenElement\(\)\|\|\$\('scoreView'\)\)/);
   assert.match(main,/overlayHost\.append\(indicator\)/);
   assert.match(styles,/\.score-remote-indicator\{[^}]*z-index:1000/);

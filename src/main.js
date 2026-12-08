@@ -3645,7 +3645,7 @@ function useOneShuttle({source='button'}={}){
   state.shuttleTubes=normalizeShuttleTubes(state.shuttleTubes.map(row=>row.id===tube.id?adjustCurrentSessionShuttle(row,-1):row));
   const updated=activeShuttleTube();
   syncShuttleCostNotice(updated);updateUseShuttleButtons();renderShuttleTubeManager();saveShuttleChange();
-  showScoreRemoteIndicator(`已使用 1 顆球｜剩餘 ${updated.remainingShuttles} 顆`,{duration:2000,icon:'🏸'});
+  showScoreRemoteIndicator(`已使用 1 顆球｜剩餘 ${updated.remainingShuttles} 顆`,{duration:2500,icon:'🏸',emphasis:'official'});
   return true;
 }
 function returnOneShuttle({source='button'}={}){
@@ -3658,7 +3658,7 @@ function returnOneShuttle({source='button'}={}){
   state.shuttleTubes=normalizeShuttleTubes(state.shuttleTubes.map(row=>row.id===tube.id?adjustCurrentSessionShuttle(row,1):row));
   const updated=activeShuttleTube();
   syncShuttleCostNotice(updated);updateUseShuttleButtons();renderShuttleTubeManager();saveShuttleChange();
-  showScoreRemoteIndicator(`已加回 1 顆球｜剩餘 ${updated.remainingShuttles} 顆`,{duration:2000,icon:'↩️🏸'});
+  showScoreRemoteIndicator(`已加回 1 顆球｜剩餘 ${updated.remainingShuttles} 顆`,{duration:2500,icon:'↩️🏸',emphasis:'official'});
   return true;
 }
 // Lite sync skips room writes during an open match, and the next room snapshot would restore the old shuttle count.
