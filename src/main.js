@@ -838,7 +838,7 @@ function renderDashboardLiveScore(match=state.match){
   const needed=matchPlayerCount(match?.format),teams=match?.players||[[],[]],hasLiveMatch=!!match?.active&&match?.winner===null&&teams.flat().filter(Boolean).length===needed;
   if(!hasLiveMatch){
     box.className='home-live-score idle';
-    box.innerHTML='<div class="home-live-score-empty"><strong>暫無比賽</strong></div>';
+    box.innerHTML='<div class="home-live-score-empty"><strong>目前沒有進行中的比賽</strong></div>';
     return;
   }
   const scores=match.scores||[0,0],winner=match.winner===0||match.winner===1?match.winner:null,serverId=dashboardServingPlayerId(match),official=matchHasOfficiallyStarted(match),status=winner!==null?'本場結束':official?'比賽進行中':'等待正式開始';
@@ -3987,7 +3987,7 @@ async function endTodaySession(triggerButton=null){
     setSync('已結束並備份','online');
     await loadBackups().catch(()=>{});
     const feeMessage=await sessionFeePushMessage(feeNotice);
-    alert(`今日球局已結束並完成同步備份，總覽已顯示目前沒有比賽。${feeMessage}`);
+    alert(`今日球局已結束並完成同步備份，總覽已顯示目前沒有進行中的比賽。${feeMessage}`);
   }catch(error){
     state=beforeEnd;
     rememberLatestLiveMatch();
