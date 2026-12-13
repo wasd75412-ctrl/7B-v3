@@ -9,11 +9,6 @@ import android.graphics.Rect;
 import android.graphics.RectF;
 import android.graphics.LinearGradient;
 import android.graphics.Shader;
-import android.hardware.camera2.CameraCharacteristics;
-import android.hardware.camera2.CameraMetadata;
-import android.hardware.camera2.CaptureRequest;
-import android.hardware.camera2.params.TonemapCurve;
-import android.util.Range;
 import android.os.Build;
 import android.os.Bundle;
 import android.os.Environment;
@@ -34,12 +29,6 @@ import android.widget.TextView;
 import android.widget.Toast;
 import androidx.activity.ComponentActivity;
 import androidx.annotation.NonNull;
-import androidx.annotation.OptIn;
-import androidx.camera.camera2.interop.Camera2CameraControl;
-import androidx.camera.camera2.interop.Camera2CameraInfo;
-import androidx.camera.camera2.interop.CaptureRequestOptions;
-import androidx.camera.camera2.interop.ExperimentalCamera2Interop;
-import androidx.camera.core.Camera;
 import androidx.camera.core.CameraSelector;
 import androidx.camera.core.CameraEffect;
 import androidx.camera.core.DynamicRange;
@@ -506,12 +495,6 @@ public final class LoopCameraActivity extends ComponentActivity {
         return Quality.UHD;
     }
 
-    private static int videoBitrate(Quality quality) {
-        if (quality == Quality.UHD) return 50_000_000;
-        if (quality == Quality.HD) return 10_000_000;
-        return 20_000_000;
-    }
-
     private static Size previewSize(Quality quality) {
         if (quality == Quality.HD) return new Size(1280, 720);
         return new Size(1920, 1080);
@@ -536,7 +519,6 @@ public final class LoopCameraActivity extends ComponentActivity {
             QualitySelector qualitySelector = QualitySelector.from(quality, fallback);
             Recorder recorder = new Recorder.Builder()
                     .setQualitySelector(qualitySelector)
-                    .setTargetVideoEncodingBitRate(videoBitrate(quality))
                     .setExecutor(CameraCallbackExecutor.ignoringRejection(recordingExecutor))
                     .build();
             videoCapture = new VideoCapture.Builder<>(recorder).setTargetRotation(targetRotation).build();
@@ -545,8 +527,7 @@ public final class LoopCameraActivity extends ComponentActivity {
                     .addUseCase(preview)
                     .addUseCase(videoCapture);
             if (scoreOverlayEffect != null) groupBuilder.addEffect(scoreOverlayEffect);
-            Camera camera = provider.bindToLifecycle(this, CameraSelector.DEFAULT_BACK_CAMERA, groupBuilder.build());
-            applyContrastCurve(camera);
+            provider.bindToLifecycle(this, CameraSelector.DEFAULT_BACK_CAMERA, groupBuilder.build());
             return true;
         } catch (Exception error) {
             Log.w("7BRecording", "Unable to start recording at " + quality, error);
@@ -555,75 +536,6 @@ public final class LoopCameraActivity extends ComponentActivity {
             try { provider.unbindAll(); } catch (Exception ignored) {}
             return false;
         }
-    }
-
-    /** Stock video tonemapping leaves gym footage grey; phones without manual curves keep their default look. */
-    @OptIn(markerClass = ExperimentalCamera2Interop.class)
-    private static void applyContrastCurve(Camera camera) {
-        try {
-            Camera2CameraInfo info = Camera2CameraInfo.from(camera.getCameraInfo());
-            CaptureRequestOptions.Builder options = new CaptureRequestOptions.Builder();
-            addToneMap(info, options);
-            addFixedCourtClarity(info, options);
-            Camera2CameraControl.from(camera.getCameraControl()).setCaptureRequestOptions(options.build());
-        } catch (RuntimeException error) {
-            Log.w("7BRecording", "Unable to apply recording contrast curve", error);
-            ErrorLog.record(null, "recording", "無法套用錄影對比", error);
-        }
-    }
-
-    /** Light denoise keeps gym grain down. Strong denoise with edges off looks fine on a phone and mushy on a monitor. */
-    private static void addToneMap(Camera2CameraInfo info, CaptureRequestOptions.Builder options) {
-        int[] toneModes = info.getCameraCharacteristic(CameraCharacteristics.TONEMAP_AVAILABLE_TONE_MAP_MODES);
-        int[] noiseModes = info.getCameraCharacteristic(CameraCharacteristics.NOISE_REDUCTION_AVAILABLE_NOISE_REDUCTION_MODES);
-        int[] edgeModes = info.getCameraCharacteristic(CameraCharacteristics.EDGE_AVAILABLE_EDGE_MODES);
-        if (hasMode(toneModes, CameraMetadata.TONEMAP_MODE_HIGH_QUALITY)
-                && hasMode(noiseModes, CameraMetadata.NOISE_REDUCTION_MODE_FAST)
-                && (hasMode(edgeModes, CameraMetadata.EDGE_MODE_HIGH_QUALITY) || hasMode(edgeModes, CameraMetadata.EDGE_MODE_FAST))) {
-            options.setCaptureRequestOption(CaptureRequest.TONEMAP_MODE, CameraMetadata.TONEMAP_MODE_HIGH_QUALITY);
-            options.setCaptureRequestOption(CaptureRequest.NOISE_REDUCTION_MODE, CameraMetadata.NOISE_REDUCTION_MODE_FAST);
-            options.setCaptureRequestOption(CaptureRequest.EDGE_MODE,
-                    hasMode(edgeModes, CameraMetadata.EDGE_MODE_HIGH_QUALITY)
-                            ? CameraMetadata.EDGE_MODE_HIGH_QUALITY
-                            : CameraMetadata.EDGE_MODE_FAST);
-            return;
-        }
-        Integer maxPoints = info.getCameraCharacteristic(CameraCharacteristics.TONEMAP_MAX_CURVE_POINTS);
-        if (toneModes == null || maxPoints == null || maxPoints < RecordingToneCurve.POINTS) return;
-        if (!hasMode(toneModes, CameraMetadata.TONEMAP_MODE_CONTRAST_CURVE)) return;
-        float[] curve = RecordingToneCurve.points();
-        options.setCaptureRequestOption(CaptureRequest.TONEMAP_MODE, CameraMetadata.TONEMAP_MODE_CONTRAST_CURVE);
-        options.setCaptureRequestOption(CaptureRequest.TONEMAP_CURVE, new TonemapCurve(curve, curve, curve));
-    }
-
-    /** A fixed court camera looks sharper when focus, shutter and stabilization stop hunting. */
-    private static void addFixedCourtClarity(Camera2CameraInfo info, CaptureRequestOptions.Builder options) {
-        if (hasMode(info.getCameraCharacteristic(CameraCharacteristics.CONTROL_AVAILABLE_VIDEO_STABILIZATION_MODES),
-                CameraMetadata.CONTROL_VIDEO_STABILIZATION_MODE_OFF)) {
-            options.setCaptureRequestOption(CaptureRequest.CONTROL_VIDEO_STABILIZATION_MODE,
-                    CameraMetadata.CONTROL_VIDEO_STABILIZATION_MODE_OFF);
-        }
-        Float hyperfocal = info.getCameraCharacteristic(CameraCharacteristics.LENS_INFO_HYPERFOCAL_DISTANCE);
-        Float minimumFocus = info.getCameraCharacteristic(CameraCharacteristics.LENS_INFO_MINIMUM_FOCUS_DISTANCE);
-        if (hyperfocal != null && hyperfocal > 0f && minimumFocus != null && minimumFocus > 0f
-                && hasMode(info.getCameraCharacteristic(CameraCharacteristics.CONTROL_AF_AVAILABLE_MODES),
-                CameraMetadata.CONTROL_AF_MODE_OFF)) {
-            options.setCaptureRequestOption(CaptureRequest.CONTROL_AF_MODE, CameraMetadata.CONTROL_AF_MODE_OFF);
-            options.setCaptureRequestOption(CaptureRequest.LENS_FOCUS_DISTANCE, hyperfocal);
-        }
-        Range<Integer>[] ranges = info.getCameraCharacteristic(CameraCharacteristics.CONTROL_AE_AVAILABLE_TARGET_FPS_RANGES);
-        if (ranges == null) return;
-        for (Range<Integer> range : ranges) {
-            if (range.getLower() != 30 || range.getUpper() != 30) continue;
-            options.setCaptureRequestOption(CaptureRequest.CONTROL_AE_TARGET_FPS_RANGE, range);
-            return;
-        }
-    }
-
-    private static boolean hasMode(int[] modes, int wanted) {
-        if (modes == null) return false;
-        for (int mode : modes) if (mode == wanted) return true;
-        return false;
     }
 
     private OverlayEffect createScoreOverlayEffect() {
