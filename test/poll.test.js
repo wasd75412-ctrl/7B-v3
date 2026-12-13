@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { POLL_DRAFT_TTL_MS, POLL_SLOT_CAPACITY, activePollDraftSelection, createPollDraft, pollSlotParticipantCount, pollWasFinalized } from '../src/poll.js';
+import { POLL_DRAFT_TTL_MS, POLL_SLOT_CAPACITY, activePollDraftSelection, createPollDraft, newlyOpenedPollOptions, openingHeadcount, pollSlotParticipantCount, pollWasFinalized } from '../src/poll.js';
 
 test('a deadline-closed poll with candidates can still be announced by the admin',()=>{
   assert.equal(pollWasFinalized({status:'closed',options:[{id:'date-1'}]}),false);
@@ -53,3 +53,27 @@ test('unsent poll ticks drop options removed from the poll but keep the unavaila
   const trimmed={...draftPoll,options:[{id:'d1'}]};
   assert.deepEqual(activePollDraftSelection(draft,trimmed,{roomId:'ROOM01',now:1000,extraIds:['__unavailable__']}),['d1','__unavailable__']);
 });
+
+test('weekdays open at four players and weekends open at five',()=>{
+  assert.equal(openingHeadcount('2026-12-14'),4);
+  assert.equal(openingHeadcount('2026-12-16'),4);
+  assert.equal(openingHeadcount('2026-12-18'),4);
+  assert.equal(openingHeadcount('2026-12-12'),5);
+  assert.equal(openingHeadcount('2026-12-13'),5);
+  assert.equal(openingHeadcount(''),4);
+  const poll={
+    options:[
+      {id:'wed',date:'2026-12-16',time:'01:00'},
+      {id:'sat',date:'2026-12-12',time:'01:00'},
+      {id:'sun',date:'2026-12-13',time:'11:00'}
+    ],
+    votes:{a:'wed|sat|sun',b:'wed|sat|sun',c:'wed|sat|sun',d:'wed|sat|sun',e:'wed|sun'},
+    voterPlayers:{a:'p1',b:'p2',c:'p3',d:'p4',e:'p5'},
+    manualParticipants:{}
+  };
+  assert.deepEqual(newlyOpenedPollOptions(poll,[]).map(option=>option.id),['wed','sun']);
+  assert.deepEqual(newlyOpenedPollOptions(poll,['wed']).map(option=>option.id),['sun']);
+});
+
+
+

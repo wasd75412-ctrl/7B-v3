@@ -56,9 +56,9 @@ test('shows one-shuttle controls in scoring and next-match result views plus das
   assert.match(styles,/#app \.next-event-card \.next-event-shuttle-usage input\{[^}]*min-height:40px/);
   assert.match(styles,/#app \.next-event-card label\.next-event-shuttle-usage\{[^}]*white-space:nowrap/);
   assert.match(main,/function applyResultShuttleRemaining\(/);
-  assert.match(main,/setSessionShuttleUsage\(edit\.tube,next-edit\.otherUsed,key,aliases\)/);
-  assert.match(main,/setSessionShuttleRemaining\(edit\.tube,next,key,aliases\)/);
-  assert.match(main,/if\(document\.activeElement!==usedInput\)usedInput\.value=String\(edit\.used\)/);
+  assert.match(main,/setSessionShuttleUsage\(edit\.tube,next-edit\.otherUsed,edit\.query\.key,edit\.query\.aliases\)/);
+  assert.match(main,/setSessionShuttleRemaining\(edit\.tube,next,edit\.query\.key,edit\.query\.aliases\)/);
+  assert.match(main,/if\(document\.activeElement!==usedInput\)\{usedInput\.value=String\(edit\.used\);delete usedInput\.dataset\.shuttleEdited\}/);
   assert.match(main,/\$\('resultShuttleUsed'\)\?\.addEventListener\('change',applyResultShuttleUsed\)/);
   assert.match(styles,/#resultModal \.result-shuttle\{[^}]*display:flex/);
   assert.match(styles,/#resultModal \.result-shuttle\.is-off\{display:none\}/);
@@ -123,9 +123,13 @@ test('routes remote keys directly without multi-press delay',()=>{
   assert.match(controller,/private void sendAction\(Request request\).*knownMatchId\(\).*deliverAction\(remoteControl, request, cachedMatchId\)/s);
   assert.match(controller,/remoteControl\.getParent\(\)\.document\("score-" \+ id\)\.set\(command\)/);
   assert.match(main,/\['teamAPlus','teamBPlus','undo','useShuttle','returnShuttle'\]/);
-  assert.match(main,/if\(!scoreVisible&&!resultVisible\)\{\s*if\(courtVisible&&\['teamAPlus','teamBPlus'\]\.includes\(action\)\)/);
+  assert.match(main,/if\(!scoreVisible&&!resultVisible\)\{\s*if\(\(action==='useShuttle'\|\|action==='returnShuttle'\)&&\(state\.match\?\.active\|\|state\.match\?\.winner!==null\)\)return action==='useShuttle'\?useOneShuttle\(\{source:'remote'\}\):returnOneShuttle\(\{source:'remote'\}\);\s*if\(courtVisible&&\['teamAPlus','teamBPlus'\]\.includes\(action\)\)/);
   assert.match(main,/if\(action==='useShuttle'\)return useOneShuttle/);
   assert.match(main,/if\(action==='returnShuttle'\)return returnOneShuttle/);
+  assert.match(main,/if\(\(action==='useShuttle'\|\|action==='returnShuttle'\)&&\(state\.match\?\.active\|\|state\.match\?\.winner!==null\)\)return action==='useShuttle'\?useOneShuttle\(\{source:'remote'\}\):returnOneShuttle\(\{source:'remote'\}\)/);
+  assert.match(main,/keepNewerShuttleUsage\(remoteTubes,outgoingTubes\)/);
+  assert.match(main,/shouldShowNextEventAnnouncement\(event\.date,today\)\|\|sessionCombinedCosts\(event\)\.editable/);
+  assert.match(main,/input\.dataset\.shuttleEdited!=='1'/);
   assert.match(main,/if\(resultVisible\)\{\s*if\(action==='undo'\)performScoreRemoteAction\('undo',\{announce:false\}\);\s*else if\(isResultScreenBurstPress\(command\)\)showScoreRemoteIndicator\('本場已結束'[^\n]*\n\s*else if\(isResultScreenNextMatchPress\(command,action\)\)startNextFromRemote\(\);\s*return true;\s*\}/);
 });
 
@@ -148,6 +152,10 @@ test('YUNTENG remote support is removed and the camera key only starts the match
   assert.match(cameraActivity,/if \(keyCode == android\.view\.KeyEvent\.KEYCODE_CAMERA\) \{\s*handleRecordingCameraKey\(event\);/);
   assert.doesNotMatch(cameraActivity,/sendRecordingCameraAction|recordingCameraCallbacks/);
 });
+
+
+
+
 
 
 

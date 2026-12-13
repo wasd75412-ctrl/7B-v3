@@ -49,7 +49,7 @@ export function sessionFeeNoticeFromRoom(room={},today=''){
   const eventId=nextEventIdentity(event);
   const playerIds=playedParticipantIds((Array.isArray(room.history)?room.history:[]).map(historyMatch).filter(match=>match&&matchDateKey(match)===date));
   if(!playerIds.length)return null;
-  const {cost}=sessionShuttleTotals(room.shuttleTubes,eventId);
+  const {cost}=sessionShuttleTotals(room.shuttleTubes,eventId,[eventId,`date:${date}`]);
   const amount=calculateCombinedPerPersonFee(Math.max(0,Math.round(Number(event.rentalTotal)||0)),cost,playerIds.length);
   if(!amount)return null;
   const transfer={transferBankCode:String(event.transferBankCode||''),transferAccount:String(event.transferAccount||'')};
@@ -72,3 +72,4 @@ export function sessionFeeNoticePayload({siteUrl,roomId,eventId,amount,noticeId,
     actions:[{action:'report-payment',title:'回報繳費'}]
   };
 }
+

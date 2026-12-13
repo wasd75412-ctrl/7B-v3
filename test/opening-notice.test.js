@@ -1,0 +1,38 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { OPENING_NOTICE_PLAYER, newestPlayerSubscription, openingNoticeText, rosterIdsNamed } from '../src/opening-notice.js';
+import { openingRoomFromDocument } from '../netlify/functions/opening-notice.mjs';
+
+const handlerSource = readFileSync(new URL('../netlify/functions/opening-notice.mjs', import.meta.url), 'utf8');
+const pagesSource = readFileSync(new URL('../functions/api/functions/[name].js', import.meta.url), 'utf8');
+
+test('opening notice names the slot and only the newest admin device',()=>{
+  assert.equal(OPENING_NOTICE_PLAYER,'建昱');
+  assert.deepEqual(openingNoticeText({date:'2026-12-16',time:'01:00'},5),{title:'可開團',body:'12月16日（三） 01:00 已有 5 人'});
+  assert.deepEqual(openingNoticeText({date:'2026-12-13',time:'11:00'},5),{title:'可開團',body:'12月13日（日） 11:00 已有 5 人'});
+  const roster=[{id:'other',name:'小球員'},{id:'admin',name:'建昱'},{id:'same',name:'建昱'}];
+  assert.deepEqual(rosterIdsNamed(roster,'建昱'),['admin','same']);
+  assert.deepEqual(rosterIdsNamed(roster,'建昱 '),['admin','same']);
+  assert.deepEqual(rosterIdsNamed(roster,'建昱2'),[]);
+  const early={playerId:'admin',updatedAt:'2026-12-01T00:00:00.000Z',subscription:{endpoint:'https://push.example/early'}};
+  const latest={playerId:'same',updatedAt:'2026-12-13T00:00:00.000Z',subscription:{endpoint:'https://push.example/latest'}};
+  const stranger={playerId:'other',updatedAt:'2026-12-14T00:00:00.000Z',subscription:{endpoint:'https://push.example/other'}};
+  assert.equal(newestPlayerSubscription([early,stranger,latest],['admin','same']),latest);
+});
+
+test('opening notice is claimed once and sent only after the server recounts the slot',()=>{
+  assert.match(pagesSource,/'opening-notice': openingNotice/);
+  assert.match(handlerSource,/onlyIfNew:true/);
+  assert.match(handlerSource,/OPENING_NOTICE_PLAYER/);
+  assert.match(handlerSource,/newestPlayerSubscription/);
+  assert.match(handlerSource,/await store\.delete\(claimKey\)/);
+  assert.match(handlerSource,/page=poll/);
+  const room=openingRoomFromDocument({fields:{
+    roster:{arrayValue:{values:[{mapValue:{fields:{id:{stringValue:'admin'},name:{stringValue:'建昱'}}}}]}},
+    schedulePoll:{mapValue:{fields:{options:{arrayValue:{values:[{mapValue:{fields:{id:{stringValue:'wed'},date:{stringValue:'2026-12-16'}}}}]}}}}}
+  }});
+  assert.equal(room.roster[0].name,'建昱');
+  assert.equal(room.schedulePoll.options[0].id,'wed');
+});
+
