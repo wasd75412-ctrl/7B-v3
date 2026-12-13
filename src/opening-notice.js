@@ -19,7 +19,12 @@ export function rosterIdsNamed(roster=[],name=''){
   return (Array.isArray(roster)?roster:[]).filter(player=>String(player?.name||'').trim()===target).map(player=>String(player?.id||'').trim()).filter(Boolean);
 }
 
-export function newestPlayerSubscription(records=[],playerIds=[]){
+export function playerSubscriptions(records=[],playerIds=[]){
   const ids=new Set((Array.isArray(playerIds)?playerIds:[]).map(id=>String(id||'').trim()).filter(Boolean));
-  return (Array.isArray(records)?records:[]).filter(record=>ids.has(String(record?.playerId||''))).sort((a,b)=>Date.parse(b?.updatedAt||0)-Date.parse(a?.updatedAt||0))[0]||null;
+  return (Array.isArray(records)?records:[]).filter(record=>ids.has(String(record?.playerId||''))).sort((a,b)=>Date.parse(b?.updatedAt||0)-Date.parse(a?.updatedAt||0));
 }
+
+export function newestPlayerSubscription(records=[],playerIds=[]){
+  return playerSubscriptions(records,playerIds)[0]||null;
+}
+

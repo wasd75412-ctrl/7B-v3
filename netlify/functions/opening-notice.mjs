@@ -1,6 +1,6 @@
 import { getBlobStore as getStore } from './lib/blob-store.mjs';
 import { openingHeadcount, pollSlotParticipantCount } from '../../src/poll.js';
-import { OPENING_NOTICE_PLAYER, newestPlayerSubscription, openingNoticeText, rosterIdsNamed } from '../../src/opening-notice.js';
+import { OPENING_NOTICE_PLAYER, openingNoticeText, playerSubscriptions, rosterIdsNamed } from '../../src/opening-notice.js';
 import { PUSH_STORE, configureWebPush, isExpiredSubscriptionError, jsonResponse, roomSubscriptions, sendWebPush, validRoomId } from './lib/push-shared.mjs';
 
 const FIREBASE_PROJECT='badminton-7a1c3';
@@ -57,7 +57,7 @@ export default async request=>{
   if(!push)return jsonResponse({error:'手機通知服務尚未完成設定。'},503);
   const siteUrl=String(push.siteUrl||'').replace(/\/$/,'');
   const store=getStore({name:PUSH_STORE,consistency:'strong'});
-  const claimKey=`opening-notice/${roomId}/${optionId}`;
+  const claimKey=`opening-notice/v2/${roomId}/${optionId}`;
   try{
     await store.setJSON(claimKey,{roomId,optionId,claimedAt:new Date().toISOString()},{onlyIfNew:true});
   }catch(error){
@@ -67,9 +67,8 @@ export default async request=>{
   }
 
   const records=await roomSubscriptions(store,roomId);
-  const target=newestPlayerSubscription(records.map(item=>item.record),rosterIdsNamed(room.roster,OPENING_NOTICE_PLAYER));
-  const stored=target?records.find(item=>item.record===target)||records.find(item=>item.record?.subscription?.endpoint&&item.record.subscription.endpoint===target.subscription?.endpoint):null;
-  if(!stored?.record?.subscription){
+  const targets=playerSubscriptions(records.map(item=>item.record),rosterIdsNamed(room.roster,OPENING_NOTICE_PLAYER)).map(record=>records.find(item=>item.record===record)).filter(item=>item?.record?.subscription);
+  if(!targets.length){
     await store.delete(claimKey);
     return jsonResponse({ok:true,sent:0,skipped:0,pending:1});
   }
@@ -80,16 +79,22 @@ export default async request=>{
     url:`${siteUrl}/?room=${encodeURIComponent(roomId)}&page=poll`,
     icon:`${siteUrl}/icons/icon-192.png`,
     badge:`${siteUrl}/icons/icon-192.png`,
-    tag:`7b-opening-${roomId}-${optionId}`
+    tag:`7b-opening-v2-${roomId}-${optionId}`
   });
-  try{
-    await sendWebPush(stored.record.subscription,payload,{TTL:NOTICE_TTL_SECONDS,urgency:'high'});
-    await store.setJSON(claimKey,{roomId,optionId,sentAt:new Date().toISOString()});
-    return jsonResponse({ok:true,sent:1,skipped:0});
-  }catch(error){
-    await store.delete(claimKey);
-    if(isExpiredSubscriptionError(error))await store.delete(stored.key);
-    else console.error(`Opening notice ${roomId} failed`,error);
-    return jsonResponse({ok:true,sent:0,skipped:0,failed:1});
+  let sent=0,failed=0,removed=0;
+  for(const stored of targets){
+    try{
+      await sendWebPush(stored.record.subscription,payload,{TTL:NOTICE_TTL_SECONDS,urgency:'high'});
+      sent++;
+    }catch(error){
+      if(isExpiredSubscriptionError(error)){await store.delete(stored.key);removed++;}
+      else{console.error(`Opening notice ${roomId} failed`,error);failed++;}
+    }
   }
+  if(!sent){
+    await store.delete(claimKey);
+    return jsonResponse({ok:true,sent:0,skipped:0,failed,removed});
+  }
+  await store.setJSON(claimKey,{roomId,optionId,sentAt:new Date().toISOString(),sent});
+  return jsonResponse({ok:true,sent,skipped:0,failed,removed});
 };

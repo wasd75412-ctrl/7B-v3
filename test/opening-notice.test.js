@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { OPENING_NOTICE_PLAYER, newestPlayerSubscription, openingNoticeText, rosterIdsNamed } from '../src/opening-notice.js';
+import { OPENING_NOTICE_PLAYER, newestPlayerSubscription, openingNoticeText, playerSubscriptions, rosterIdsNamed } from '../src/opening-notice.js';
 import { openingRoomFromDocument } from '../netlify/functions/opening-notice.mjs';
 
 const handlerSource = readFileSync(new URL('../netlify/functions/opening-notice.mjs', import.meta.url), 'utf8');
@@ -19,6 +19,7 @@ test('opening notice names the slot and only the newest admin device',()=>{
   const latest={playerId:'same',updatedAt:'2026-12-13T00:00:00.000Z',subscription:{endpoint:'https://push.example/latest'}};
   const stranger={playerId:'other',updatedAt:'2026-12-14T00:00:00.000Z',subscription:{endpoint:'https://push.example/other'}};
   assert.equal(newestPlayerSubscription([early,stranger,latest],['admin','same']),latest);
+  assert.deepEqual(playerSubscriptions([early,stranger,latest],['admin','same']),[latest,early]);
 });
 
 test('opening notice is claimed once and sent only after the server recounts the slot',()=>{
@@ -26,7 +27,8 @@ test('opening notice is claimed once and sent only after the server recounts the
   assert.match(pagesSource,/'opening-notice': openingNotice/);
   assert.match(handlerSource,/onlyIfNew:true/);
   assert.match(handlerSource,/OPENING_NOTICE_PLAYER/);
-  assert.match(handlerSource,/newestPlayerSubscription/);
+  assert.match(handlerSource,/playerSubscriptions/);
+  assert.match(handlerSource,/opening-notice\/v2\//);
   assert.match(handlerSource,/await store\.delete\(claimKey\)/);
   assert.match(handlerSource,/page=poll/);
   const room=openingRoomFromDocument({fields:{
@@ -36,5 +38,8 @@ test('opening notice is claimed once and sent only after the server recounts the
   assert.equal(room.roster[0].name,'建昱');
   assert.equal(room.schedulePoll.options[0].id,'wed');
 });
+
+
+
 
 
