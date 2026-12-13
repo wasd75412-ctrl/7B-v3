@@ -57,7 +57,7 @@ export default async request=>{
   if(!push)return jsonResponse({error:'手機通知服務尚未完成設定。'},503);
   const siteUrl=String(push.siteUrl||'').replace(/\/$/,'');
   const store=getStore({name:PUSH_STORE,consistency:'strong'});
-  const claimKey=`opening-notice/v2/${roomId}/${optionId}`;
+  const claimKey=`opening-notice/v3/${roomId}/${optionId}`;
   try{
     await store.setJSON(claimKey,{roomId,optionId,claimedAt:new Date().toISOString()},{onlyIfNew:true});
   }catch(error){
@@ -79,7 +79,7 @@ export default async request=>{
     url:`${siteUrl}/?room=${encodeURIComponent(roomId)}&page=poll`,
     icon:`${siteUrl}/icons/icon-192.png`,
     badge:`${siteUrl}/icons/icon-192.png`,
-    tag:`7b-opening-v2-${roomId}-${optionId}`
+    tag:`7b-opening-v3-${roomId}-${optionId}`
   });
   let sent=0,failed=0,removed=0;
   for(const stored of targets){
