@@ -37,3 +37,20 @@ export function pollSlotParticipantCount(poll={},optionId=''){
   }
   return participants.size;
 }
+
+
+export function openingHeadcount(date=''){
+  const match=String(date||'').match(/^(\d{4})-(\d{2})-(\d{2})$/);
+  if(!match)return 4;
+  const day=new Date(Date.UTC(Number(match[1]),Number(match[2])-1,Number(match[3]))).getUTCDay();
+  return day===0||day===6?5:4;
+}
+
+export function newlyOpenedPollOptions(poll={},notifiedIds=[]){
+  const sent=new Set((Array.isArray(notifiedIds)?notifiedIds:[]).map(id=>String(id||'')));
+  return (Array.isArray(poll?.options)?poll.options:[]).filter(option=>{
+    const id=String(option?.id||'');
+    if(!id||sent.has(id))return false;
+    return pollSlotParticipantCount(poll,id)>=openingHeadcount(option?.date);
+  });
+}

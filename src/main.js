@@ -20,7 +20,7 @@ import { CHAT_MEDIA_MAX_BYTES, CHAT_MEDIA_TYPES, CHAT_MENTION_ALL_ID, CHAT_MESSA
 import { adminRoleButtonState, claimedAdminPlayerId, resolveAdminSessionToken } from './admin-role.js';
 import { updateAttendanceState } from './attendance.js';
 import { playedParticipantIds } from './session-participants.js';
-import { POLL_SLOT_CAPACITY, activePollDraftSelection, createPollDraft, pollSlotParticipantCount, pollWasFinalized } from './poll.js';
+import { POLL_SLOT_CAPACITY, activePollDraftSelection, createPollDraft, newlyOpenedPollOptions, pollSlotParticipantCount, pollWasFinalized } from './poll.js';
 import { nonVoterPlayerIds, recruitingMessage, recruitingSlots } from './poll-recruiting.js';
 import { activateShuttleTube, adjustSessionShuttleUsage, createShuttleClickGuard, createShuttleTube, enforceLegacyActiveShuttleTube, finishShuttleTube, forgetShuttlePreset, keepNewerShuttleUsage, normalizeShuttleTubes, rememberShuttlePreset, restoreShuttleTube, seedShuttlePresets, sessionShuttleTotals, sessionShuttleUsage, setSessionShuttleRemaining, setSessionShuttleUsage, setShuttleRemaining, shuttleUnitPrice, softDeleteShuttleTube, updateShuttleTube } from './shuttle-tube.js';
 import { addFeats, careerAchievementBadges, longestServeRuns, maxDeficit, normalizeServeRuns, partnerRanking, playerFeats, rivalLists, unseenAchievements } from './player-achievements.js';
@@ -635,13 +635,13 @@ function saveFavoriteVenue(inputId){const input=$(inputId),name=String(input?.va
 function updateMapPreview(inputId,linkId){const input=$(inputId),link=$(linkId),href=googleMapsUrl(input?.value);if(!link)return;link.classList.toggle('hidden',!href);if(href){link.href=href;link.setAttribute('aria-label',`在 Google Maps 查看 ${input.value.trim()}`)}}
 function updateVenueMapPreviews(){updateMapPreview('pollNote','pollLocationMap');updateMapPreview('confirmLocation','confirmLocationMap');updateMapPreview('editNextEventLocation','editNextEventLocationMap')}
 function renderNextEventAnnouncement(){
-  const box=$('nextEventAnnouncement'),events=normalizeNextEvents(state).filter(event=>shouldShowNextEventAnnouncement(event.date,localDateKey()));
+  const today=localDateKey(),box=$('nextEventAnnouncement'),events=normalizeNextEvents(state).filter(event=>shouldShowNextEventAnnouncement(event.date,today)||sessionCombinedCosts(event).editable);
   if(!box)return;
   const visible=events.length>0;
   box.classList.toggle('hidden',!visible);
   if(!visible){box.innerHTML='';return}
   const claimedId=ownedPlayerId(),sessionPlayers=new Set(sessionPlayedParticipantIds());
-  const cards=events.map(e=>{const participantIds=cleanEventParticipantIds(e.participantIds),plannedCount=wholeAmount(e.participantCount),costs=sessionCombinedCosts(e),participantCount=costs.applies?costs.players:plannedCount,perPersonFee=e.sessionFee?.amount||(costs.applies?costs.share:wholeAmount(e.perPersonFee)),{transferBankCode,transferAccount}=cleanTransferDetails(e),participantText=participantCount?`${costs.applies?'實際出賽':'預計參與'} ${formatMoney(participantCount)} 人`:costs.applies?'尚無完成比賽的球員':'預計參與人數待確認',playerNames=participantIds.map(pname).filter(name=>name!=='未知球員'),players=playerNames.length?`<div class="next-event-player-list"><strong>參與球員</strong>${esc(playerNames.join('、'))}</div>`:'',payment=perPersonFee?`<div class="next-event-payment">場租及球費 <strong class="next-event-fee-amount">${formatMoney(perPersonFee)} 元</strong></div>`:'',shuttleEdit=costs.applies&&isHost?sessionShuttleEditState():null,shuttleUsage=!costs.applies?'':shuttleEdit?`<label class="next-event-shuttle-usage">🏸 本場使用 <input class="next-event-shuttle-used" type="number" min="${shuttleEdit.min}" max="${shuttleEdit.max}" step="1" inputmode="numeric" data-session-shuttle-used value="${shuttleEdit.used}"> 顆</label>`:`<div class="next-event-shuttle-usage">🏸 本場使用 ${formatMoney(costs.used)} 顆</div>`,transfer=transferAccount?`<div class="next-event-transfer"><span>${transferBankCode?`<span><strong>銀行代碼</strong>${esc(transferBankCode)}</span>`:''}<span><strong>轉帳帳號</strong>${esc(transferAccount)}</span></span><button class="btn" type="button" data-copy-next-event="${esc(e.id)}">複製帳號</button></div>`:'',actions=isHost?`<div class="next-event-entry-actions"><button class="btn next-event-edit-btn" type="button" data-edit-next-event="${esc(e.id)}">✏️ 編輯</button><button class="btn danger-outline" type="button" data-delete-next-event="${esc(e.id)}">刪除</button></div>`:'',paymentOpen=canReportEventPayment(e.date,localDateKey()),eligible=claimedId&&(participantIds.includes(claimedId)||sessionPlayers.has(claimedId)||e.sessionFee?.playerIds.includes(claimedId)||(e.date===localDateKey()&&state.attendance.includes(claimedId))),myStatus=eligible?eventPaymentStatus(e,claimedId):'unpaid',reportButton=eligible&&perPersonFee?`<button class="btn event-payment-report ${myStatus}" type="button" data-event-payment-report="${esc(e.id)}" ${!paymentOpen||myStatus==='confirmed'?'disabled':''}>${myStatus==='confirmed'?'✓ 已繳費':myStatus==='pending'?'⌛ 待確認':'回報已繳費'}</button>`:'',paymentRows=isHost?Object.entries(normalizeEventPayments(e.payments)):[],adminPayments=paymentRows.length?`<div class="event-payment-admin"><strong>繳費確認</strong>${paymentRows.map(([id,row])=>`<span><b>${esc(pname(id))}</b><em class="${row.status}">${row.status==='confirmed'?'已繳費':'待確認'}</em>${row.status==='pending'?`<button class="btn primary" type="button" data-event-payment-confirm="${esc(e.id)}" data-player-id="${esc(id)}">確認</button><button class="btn danger-outline" type="button" data-event-payment-reject="${esc(e.id)}" data-player-id="${esc(id)}">駁回</button>`:`<button class="btn danger-outline" type="button" data-event-payment-reject="${esc(e.id)}" data-player-id="${esc(id)}">取消</button>`}</span>`).join('')}</div>`:'';return`<article class="next-event-entry"><div class="next-event-entry-head"><div class="next-event-main">${esc(formatEventDate(e.date,e.time,e.endTime))}</div>${actions}</div><div class="next-event-place"><span>📍 ${esc(e.location||'場地待公告')}</span>${e.location?googleMapsLink(e.location,'開啟地圖'):''}</div>${e.note?`<div class="next-event-note"><strong>🏸 場地備註：</strong>${esc(e.note)}</div>`:''}<div class="next-event-facts"><div class="next-event-participants">👥 ${participantText}</div>${payment}${shuttleUsage}</div>${players}${transfer}${reportButton?`<div class="event-payment-member">${reportButton}</div>`:''}${adminPayments}</article>`}).join('');
+  const cards=events.map(e=>{const participantIds=cleanEventParticipantIds(e.participantIds),plannedCount=wholeAmount(e.participantCount),costs=sessionCombinedCosts(e),participantCount=costs.applies?costs.players:plannedCount,perPersonFee=costs.editable&&costs.share?costs.share:(e.sessionFee?.amount||(costs.applies?costs.share:wholeAmount(e.perPersonFee))),{transferBankCode,transferAccount}=cleanTransferDetails(e),participantText=participantCount?`${costs.applies?'實際出賽':'預計參與'} ${formatMoney(participantCount)} 人`:costs.applies?'尚無完成比賽的球員':'預計參與人數待確認',playerNames=participantIds.map(pname).filter(name=>name!=='未知球員'),players=playerNames.length?`<div class="next-event-player-list"><strong>參與球員</strong>${esc(playerNames.join('、'))}</div>`:'',payment=perPersonFee?`<div class="next-event-payment">場租及球費 <strong class="next-event-fee-amount">${formatMoney(perPersonFee)} 元</strong></div>`:'',shuttleEdit=costs.editable&&isHost?sessionShuttleEditState(e):null,shuttleUsage=!costs.showShuttle?'':shuttleEdit?`<label class="next-event-shuttle-usage">🏸 本場使用 <input class="next-event-shuttle-used" type="number" min="${shuttleEdit.min}" max="${shuttleEdit.max}" step="1" inputmode="numeric" data-event-id="${esc(e.id)}" data-session-shuttle-used value="${shuttleEdit.used}"> 顆</label>`:`<div class="next-event-shuttle-usage">🏸 本場使用 ${formatMoney(costs.used)} 顆</div>`,transfer=transferAccount?`<div class="next-event-transfer"><span>${transferBankCode?`<span><strong>銀行代碼</strong>${esc(transferBankCode)}</span>`:''}<span><strong>轉帳帳號</strong>${esc(transferAccount)}</span></span><button class="btn" type="button" data-copy-next-event="${esc(e.id)}">複製帳號</button></div>`:'',actions=isHost?`<div class="next-event-entry-actions"><button class="btn next-event-edit-btn" type="button" data-edit-next-event="${esc(e.id)}">✏️ 編輯</button><button class="btn danger-outline" type="button" data-delete-next-event="${esc(e.id)}">刪除</button></div>`:'',paymentOpen=canReportEventPayment(e.date,localDateKey()),eligible=claimedId&&(participantIds.includes(claimedId)||sessionPlayers.has(claimedId)||e.sessionFee?.playerIds.includes(claimedId)||(e.date===localDateKey()&&state.attendance.includes(claimedId))),myStatus=eligible?eventPaymentStatus(e,claimedId):'unpaid',reportButton=eligible&&perPersonFee?`<button class="btn event-payment-report ${myStatus}" type="button" data-event-payment-report="${esc(e.id)}" ${!paymentOpen||myStatus==='confirmed'?'disabled':''}>${myStatus==='confirmed'?'✓ 已繳費':myStatus==='pending'?'⌛ 待確認':'回報已繳費'}</button>`:'',paymentRows=isHost?Object.entries(normalizeEventPayments(e.payments)):[],adminPayments=paymentRows.length?`<div class="event-payment-admin"><strong>繳費確認</strong>${paymentRows.map(([id,row])=>`<span><b>${esc(pname(id))}</b><em class="${row.status}">${row.status==='confirmed'?'已繳費':'待確認'}</em>${row.status==='pending'?`<button class="btn primary" type="button" data-event-payment-confirm="${esc(e.id)}" data-player-id="${esc(id)}">確認</button><button class="btn danger-outline" type="button" data-event-payment-reject="${esc(e.id)}" data-player-id="${esc(id)}">駁回</button>`:`<button class="btn danger-outline" type="button" data-event-payment-reject="${esc(e.id)}" data-player-id="${esc(id)}">取消</button>`}</span>`).join('')}</div>`:'';return`<article class="next-event-entry"><div class="next-event-entry-head"><div class="next-event-main">${esc(formatEventDate(e.date,e.time,e.endTime))}</div>${actions}</div><div class="next-event-place"><span>📍 ${esc(e.location||'場地待公告')}</span>${e.location?googleMapsLink(e.location,'開啟地圖'):''}</div>${e.note?`<div class="next-event-note"><strong>🏸 場地備註：</strong>${esc(e.note)}</div>`:''}<div class="next-event-facts"><div class="next-event-participants">👥 ${participantText}</div>${payment}${shuttleUsage}</div>${players}${transfer}${reportButton?`<div class="event-payment-member">${reportButton}</div>`:''}${adminPayments}</article>`}).join('');
   const shuttleDraft=document.activeElement?.matches?.('[data-session-shuttle-used]')?{value:document.activeElement.value,start:document.activeElement.selectionStart,end:document.activeElement.selectionEnd}:null;
   box.innerHTML=`<div class="next-event-card-head"><h3>📣 下次打球時間</h3></div><div class="next-event-list">${cards}</div>`;
   box.querySelectorAll('[data-edit-next-event]').forEach(button=>button.onclick=()=>openNextEventEditor(button.dataset.editNextEvent));
@@ -651,10 +651,11 @@ function renderNextEventAnnouncement(){
   box.querySelectorAll('[data-event-payment-confirm]').forEach(button=>button.onclick=()=>moderateNextEventPayment(button.dataset.eventPaymentConfirm,button.dataset.playerId,'confirmed'));
   box.querySelectorAll('[data-event-payment-reject]').forEach(button=>button.onclick=()=>moderateNextEventPayment(button.dataset.eventPaymentReject,button.dataset.playerId,'unpaid'));
   box.querySelectorAll('[data-session-shuttle-used]').forEach(input=>{
+    input.addEventListener('input',()=>{input.dataset.shuttleEdited='1'});
     input.addEventListener('change',()=>applySessionShuttleUsed(input));
     input.addEventListener('keydown',event=>{if(event.key==='Enter'){event.preventDefault();input.blur()}});
   });
-  if(shuttleDraft){const input=box.querySelector('[data-session-shuttle-used]');if(input){input.value=shuttleDraft.value;input.focus({preventScroll:true});try{input.setSelectionRange(shuttleDraft.start,shuttleDraft.end)}catch{}}}
+  if(shuttleDraft){const input=box.querySelector('[data-session-shuttle-used]');if(input){input.value=shuttleDraft.value;input.dataset.shuttleEdited='1';input.focus({preventScroll:true});try{input.setSelectionRange(shuttleDraft.start,shuttleDraft.end)}catch{}}}
   renderSessionFeeModal();
 }
 let sessionFeeModalEventId='';
@@ -1481,7 +1482,7 @@ function pollParticipantCount(optionId,poll=state.schedulePoll){
   return pollSlotParticipantCount(poll,optionId);
 }
 function pollParticipantIds(optionId,poll=state.schedulePoll){const ids=[];for(const [deviceHash,value] of Object.entries(poll.votes||{})){if(!pollSelectionList(value).includes(optionId))continue;const playerId=poll.voterPlayers?.[deviceHash];if(playerId)ids.push(playerId)}return cleanEventParticipantIds([...ids,...cleanEventParticipantIds(poll.manualParticipants?.[optionId])])}
-function addManualPollParticipant(optionId){if(!isHost||!isPollDeadlinePassed(state.schedulePoll))return alert('投票截止後才能新增球員。');if(pollParticipantCount(optionId)>=POLL_SLOT_CAPACITY)return alert('此時段已滿 6 人。');const select=document.querySelector(`[data-manual-player="${CSS.escape(optionId)}"]`),playerId=select?.value;if(!playerId)return alert('請選擇要加入的球員。');const rows=cleanManualPollParticipants(state.schedulePoll.manualParticipants);rows[optionId]=cleanEventParticipantIds([...(rows[optionId]||[]),playerId]);state.schedulePoll.manualParticipants=rows;archiveCurrentPoll();renderPoll();saveSoon()}
+function addManualPollParticipant(optionId){if(!isHost||!isPollDeadlinePassed(state.schedulePoll))return alert('投票截止後才能新增球員。');if(pollParticipantCount(optionId)>=POLL_SLOT_CAPACITY)return alert('此時段已滿 6 人。');const select=document.querySelector(`[data-manual-player="${CSS.escape(optionId)}"]`),playerId=select?.value;if(!playerId)return alert('請選擇要加入的球員。');const rows=cleanManualPollParticipants(state.schedulePoll.manualParticipants);rows[optionId]=cleanEventParticipantIds([...(rows[optionId]||[]),playerId]);state.schedulePoll.manualParticipants=rows;archiveCurrentPoll();renderPoll();saveSoon();queueOpeningNoticeSync(true)}
 function removeManualPollParticipant(optionId,playerId){const rows=cleanManualPollParticipants(state.schedulePoll.manualParticipants),next=(rows[optionId]||[]).filter(id=>id!==playerId);if(next.length)rows[optionId]=next;else delete rows[optionId];state.schedulePoll.manualParticipants=rows;archiveCurrentPoll();renderPoll();saveSoon()}
 function pollOptionLabel(o){if(!o?.date)return '未設定日期';const d=new Date(`${o.date}T${o.time||'00:00'}`);const date=isNaN(d)?o.date:d.toLocaleDateString('zh-TW',{month:'long',day:'numeric',weekday:'short'}),time=o.time?` ${o.time}${o.endTime?`-${o.endTime}`:''}`:'';return `${date}${time}${o.note?` · ${o.note}`:''}`}
 function pollDurationRule(date,time){
@@ -1680,7 +1681,7 @@ async function submitPollVote(){
     state.schedulePoll.votes[selfHash]=selected.join('|');
     state.schedulePoll.voterPlayers[selfHash]=voterId;
     pollDraft=null;
-    renderPoll();setSync('已同步','online');
+    renderPoll();setSync('已同步','online');queueOpeningNoticeSync(true);
     alert(selected.includes(POLL_UNAVAILABLE)?'已記錄為無法參加。':selected.length?'投票已更新。':'已取消本裝置的投票。');
   }catch(e){
     setSync('同步失敗','error');setError(formatError(e));alert(formatError(e));
@@ -2243,6 +2244,35 @@ function announceSyncedScore(){scoreSnapshotReady=true}
 function canApplyMatch(match){
   return shouldApplyIncomingLiveMatch({isHost,writePending:liveScoreWriteScheduled||pendingLiveScoreWrites>0,currentMatch:state.match,incomingMatch:match});
 }
+let openingNoticeTimer=0,openingNoticeHoldUntil=0;
+function openingNoticeStorageKey(){return 'bcmOpeningNotifiedV1:'+roomId}
+function readOpeningNotified(){
+  try{const parsed=JSON.parse(localStorage.getItem(openingNoticeStorageKey())||'[]');return Array.isArray(parsed)?parsed:[]}catch{return []}
+}
+function rememberOpeningNotified(ids){
+  const next=[...new Set([...readOpeningNotified(),...ids].map(id=>String(id||'')).filter(Boolean))].slice(-80);
+  localStorage.setItem(openingNoticeStorageKey(),JSON.stringify(next));
+}
+function queueOpeningNoticeSync(force=false){
+  if(requestedAndroidRemote||!roomId)return;
+  if(!force&&state.match?.active&&state.match.winner===null)return;
+  clearTimeout(openingNoticeTimer);
+  openingNoticeTimer=setTimeout(()=>{openingNoticeTimer=0;void syncOpeningNotices()},force?900:1200);
+}
+async function syncOpeningNotices(){
+  if(requestedAndroidRemote||!roomId||Date.now()<openingNoticeHoldUntil)return;
+  const pending=newlyOpenedPollOptions(state.schedulePoll,readOpeningNotified());
+  if(!pending.length)return;
+  let hold=false;
+  for(const option of pending){
+    try{
+      const result=await pushApi('opening-notice',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({roomId,optionId:option.id})});
+      if(result?.sent||result?.skipped)rememberOpeningNotified([option.id]);
+      else hold=true;
+    }catch{hold=true}
+  }
+  if(hold)openingNoticeHoldUntil=Date.now()+10*60*1000;
+}
 function applyState(data){
   const before=matchScoreSignature(),next=cleanState(data);
   next.deletedMatchIds=mergeDeletedMatchIds(state.deletedMatchIds,next.deletedMatchIds);
@@ -2272,6 +2302,7 @@ function applyState(data){
   checkBirthdayWish();checkAchievementUnlocks();
   if(restoreLedger)saveSoon();
   resumeUnappliedOfficialStart();
+  queueOpeningNoticeSync();
   // Receiving a room snapshot must never publish its fallback match back into liveScore.
 }
 // The Android app pauses WebView timers while recording, and Firestore delivers every snapshot through
@@ -2492,6 +2523,7 @@ function handleRemoteActionCommand(data,{initial=false,skipAge=false}={}){
   if(initial||requestedAndroidRemote||!isHost||!['teamAPlus','teamBPlus','undo','useShuttle','returnShuttle'].includes(action))return false;
   const scoreVisible=!$('scoreView').classList.contains('hidden'),resultVisible=!$('resultModal').classList.contains('hidden')&&state.match.winner!==null,courtVisible=!$('page3').classList.contains('hidden');
   if(!scoreVisible&&!resultVisible){
+    if((action==='useShuttle'||action==='returnShuttle')&&(state.match?.active||state.match?.winner!==null))return action==='useShuttle'?useOneShuttle({source:'remote'}):returnOneShuttle({source:'remote'});
     if(courtVisible&&['teamAPlus','teamBPlus'].includes(action)){
       if(state.match.active&&state.match.winner===null){claimScoring();showScoreRemoteIndicator('進入比分模式')}
       else startMatchFromRemote();
@@ -2686,7 +2718,17 @@ async function persistFullState(){
   if(requestedAndroidRemote)return;
   // A room write bumps updatedAt, so it must carry the batched score or readers comparing updatedAt see a stale match.
   const data=roomMatchFallbackTimer?{...payload(),...takeRoomMatchFallback()}:payload();
-  await setDoc(roomRef,data,{merge:true});
+  const outgoingTubes=data.shuttleTubes;
+  // A late full-room write must not roll a newer shuttle count back to zero.
+  await runTransaction(db,async tx=>{
+    const snap=await tx.get(roomRef);
+    const next={...data};
+    if(snap.exists()){
+      const remoteTubes=snap.data()?.shuttleTubes;
+      if(Array.isArray(remoteTubes))next.shuttleTubes=keepNewerShuttleUsage(remoteTubes,outgoingTubes).tubes;
+    }
+    tx.set(roomRef,next,{merge:true});
+  });
 }
 function saveSoon(delay=120){
   if(!isHost||applying||!roomRef)return;
@@ -3570,14 +3612,28 @@ function shuttleTubeTime(value){
 function sessionPlayedParticipantIds(dateKey=localDateKey()){return playedParticipantIds((state.history||[]).filter(match=>historyDate(match)===dateKey))}
 function shuttleParticipantCount(){return sessionPlayedParticipantIds().length}
 function activeShuttleTube(){return normalizeShuttleTubes(state.shuttleTubes).find(tube=>tube.status==='active')||null}
-function shuttleSessionQuery(){const event=currentSessionEvent(),dateKey=`date:${event?.date||localDateKey()}`,key=event?.id||dateKey;return{key,aliases:[...new Set([key,dateKey].filter(Boolean))]}}
+function eventShuttleQuery(event){
+  const dateKey='date:'+(event?.date||localDateKey()),key=event?.id||dateKey;
+  return{key,aliases:[...new Set([key,dateKey].filter(Boolean))]};
+}
+function shuttleSessionQuery(){return eventShuttleQuery(currentSessionEvent()||{date:localDateKey()})}
 function currentSessionShuttleUsage(tube){const {key,aliases}=shuttleSessionQuery();return sessionShuttleUsage(tube,key,aliases)}
 function currentSessionShuttleTotals(){const {key,aliases}=shuttleSessionQuery();return sessionShuttleTotals(state.shuttleTubes,key,aliases)}
 function adjustCurrentSessionShuttle(tube,delta){const {key,aliases}=shuttleSessionQuery();return adjustSessionShuttleUsage(tube,delta,key,aliases)}
 function currentSessionEvent(){return normalizeNextEvents(state).find(event=>event.date===localDateKey())||null}
 function sessionCombinedCosts(event=currentSessionEvent()){
-  const applies=!!event&&event.date===localDateKey(),{used,cost:shuttleTotal}=currentSessionShuttleTotals(),players=shuttleParticipantCount(),rentalTotal=wholeAmount(event?.rentalTotal),share=calculateCombinedPerPersonFee(rentalTotal,shuttleTotal,players);
-  return{applies,rentalTotal,shuttleTotal,used,players,share};
+  const today=localDateKey();
+  const applies=!!event?.date&&event.date<=today;
+  const query=eventShuttleQuery(event||{date:today});
+  const {used,cost:shuttleTotal}=sessionShuttleTotals(state.shuttleTubes,query.key,query.aliases);
+  const played=sessionPlayedParticipantIds(event?.date||today).length;
+  const frozenPlayers=event?.date&&event.date<today&&Array.isArray(event.sessionFee?.playerIds)?event.sessionFee.playerIds.filter(id=>String(id||'').trim()).length:0;
+  const players=frozenPlayers||played;
+  const rentalTotal=wholeAmount(event?.rentalTotal),share=calculateCombinedPerPersonFee(rentalTotal,shuttleTotal,players);
+  const tube=activeShuttleTube(),tubeKey=String(tube?.sessionUsageKey||'');
+  const editable=!!(applies&&tube&&(tubeKey===query.key||query.aliases.includes(tubeKey)||(!tubeKey&&event?.date===today)));
+  const showShuttle=!!(applies&&(event?.date===today||used>0||editable));
+  return{applies,editable,showShuttle,rentalTotal,shuttleTotal,used,players,share,query};
 }
 function updateUseShuttleButtons(){
   const tube=activeShuttleTube(),disabled=!isHost||!tube||tube.remainingShuttles<=0;
@@ -3588,11 +3644,12 @@ function updateUseShuttleButtons(){
   if($('resultReturnShuttle'))$('resultReturnShuttle').disabled=!isHost||!tube||currentSessionShuttleUsage(tube)<=0||tube.remainingShuttles>=tube.totalShuttles;
   refreshResultShuttleEditor();
 }
-function sessionShuttleEditState(){
+function sessionShuttleEditState(event=currentSessionEvent()){
   const tube=activeShuttleTube();
   if(!tube)return null;
-  const {used}=currentSessionShuttleTotals(),activeUsed=currentSessionShuttleUsage(tube),otherUsed=Math.max(0,used-activeUsed),maxActive=Math.min(100,activeUsed+tube.remainingShuttles);
-  return{tube,used,activeUsed,otherUsed,min:otherUsed,max:otherUsed+maxActive,remaining:tube.remainingShuttles,total:tube.totalShuttles};
+  const query=eventShuttleQuery(event||{date:localDateKey()});
+  const {used}=sessionShuttleTotals(state.shuttleTubes,query.key,query.aliases),activeUsed=sessionShuttleUsage(tube,query.key,query.aliases),otherUsed=Math.max(0,used-activeUsed),maxActive=Math.min(100,activeUsed+tube.remainingShuttles);
+  return{tube,used,activeUsed,otherUsed,min:otherUsed,max:otherUsed+maxActive,remaining:tube.remainingShuttles,total:tube.totalShuttles,query};
 }
 function refreshResultShuttleEditor(){
   const bar=$('resultShuttleBar');
@@ -3603,37 +3660,43 @@ function refreshResultShuttleEditor(){
   const usedInput=$('resultShuttleUsed'),remainInput=$('resultShuttleRemaining');
   if(usedInput){
     usedInput.min=String(edit.min);usedInput.max=String(edit.max);usedInput.disabled=!isHost;
-    if(document.activeElement!==usedInput)usedInput.value=String(edit.used);
+    if(document.activeElement!==usedInput){usedInput.value=String(edit.used);delete usedInput.dataset.shuttleEdited}
   }
   if(remainInput){
     remainInput.min='0';remainInput.max=String(edit.total);remainInput.disabled=!isHost;
-    if(document.activeElement!==remainInput)remainInput.value=String(edit.remaining);
+    if(document.activeElement!==remainInput){remainInput.value=String(edit.remaining);delete remainInput.dataset.shuttleEdited}
   }
 }
-function commitSessionShuttle(tube,nextTube){
+function commitSessionShuttle(tube,nextTube,event){
   state.shuttleTubes=normalizeShuttleTubes(state.shuttleTubes.map(row=>row.id===tube.id?nextTube:row));
+  if(event)rememberSessionFee(event);
   syncShuttleCostNotice(activeShuttleTube());updateUseShuttleButtons();renderShuttleTubeManager();saveShuttleChange();
 }
 function applySessionShuttleUsed(input){
-  if(!isHost)return;
-  const edit=sessionShuttleEditState();
-  if(!edit||!input)return;
+  if(!isHost||!input)return;
+  if(input.dataset.shuttleEdited!=='1')return;
+  delete input.dataset.shuttleEdited;
+  const eventId=String(input.dataset.eventId||'');
+  const event=eventId?normalizeNextEvents(state).find(item=>item.id===eventId)||null:currentSessionEvent();
+  const edit=sessionShuttleEditState(event);
+  if(!edit)return;
   const raw=String(input.value).trim(),next=Number(raw);
-  if(!/^\d+$/.test(raw)||next<edit.min||next>edit.max){input.value=String(edit.used);return alert(`本場使用可設為 ${edit.min}～${edit.max} 顆。`);}
+  if(!/^\d+$/.test(raw)||next<edit.min||next>edit.max){input.value=String(edit.used);return alert('本場使用可設為 '+edit.min+'～'+edit.max+' 顆。');}
   if(next===edit.used)return;
-  const {key,aliases}=shuttleSessionQuery();
-  commitSessionShuttle(edit.tube,setSessionShuttleUsage(edit.tube,next-edit.otherUsed,key,aliases));
+  commitSessionShuttle(edit.tube,setSessionShuttleUsage(edit.tube,next-edit.otherUsed,edit.query.key,edit.query.aliases),event);
 }
 function applyResultShuttleUsed(){applySessionShuttleUsed($('resultShuttleUsed'))}
 function applyResultShuttleRemaining(){
   if(!isHost)return;
-  const edit=sessionShuttleEditState(),input=$('resultShuttleRemaining');
-  if(!edit||!input)return;
+  const input=$('resultShuttleRemaining');
+  if(!input||input.dataset.shuttleEdited!=='1')return;
+  delete input.dataset.shuttleEdited;
+  const edit=sessionShuttleEditState();
+  if(!edit)return;
   const raw=String(input.value).trim(),next=Number(raw);
-  if(!/^\d+$/.test(raw)||next<0||next>edit.total){input.value=String(edit.remaining);return alert(`剩餘可設為 0～${edit.total} 顆。`);}
+  if(!/^\d+$/.test(raw)||next<0||next>edit.total){input.value=String(edit.remaining);return alert('剩餘可設為 0～'+edit.total+' 顆。');}
   if(next===edit.remaining)return;
-  const {key,aliases}=shuttleSessionQuery();
-  commitSessionShuttle(edit.tube,setSessionShuttleRemaining(edit.tube,next,key,aliases));
+  commitSessionShuttle(edit.tube,setSessionShuttleRemaining(edit.tube,next,edit.query.key,edit.query.aliases),currentSessionEvent());
 }
 function useOneShuttle({source='button'}={}){
   if(!isHost)return false;
@@ -3663,8 +3726,8 @@ function returnOneShuttle({source='button'}={}){
 }
 // Lite sync skips room writes during an open match, and the next room snapshot would restore the old shuttle count.
 function saveShuttleChange(attempt=0){if(!isHost||!roomRef||attempt>4)return;if(applying){setTimeout(()=>saveShuttleChange(attempt),50);return}void saveNow().catch(()=>setTimeout(()=>saveShuttleChange(attempt+1),400))}
-function refreshSessionFeeAmount(){
-  const event=currentSessionEvent();
+function refreshSessionFeeAmount(){rememberSessionFee(currentSessionEvent())}
+function rememberSessionFee(event){
   if(!event?.sessionFee)return;
   const {share}=sessionCombinedCosts(event);
   if(!share||share===event.sessionFee.amount)return;
@@ -4142,7 +4205,9 @@ $('packingReminderMinutes').onchange=event=>updatePackingReminder(true,Number(ev
 $('scoreUseShuttle').onclick=()=>useOneShuttle();
 $('resultUseShuttle').onclick=()=>useOneShuttle();
 $('resultReturnShuttle').onclick=()=>returnOneShuttle();
+$('resultShuttleUsed')?.addEventListener('input',event=>{event.currentTarget.dataset.shuttleEdited='1'});
 $('resultShuttleUsed')?.addEventListener('change',applyResultShuttleUsed);
+$('resultShuttleRemaining')?.addEventListener('input',event=>{event.currentTarget.dataset.shuttleEdited='1'});
 $('resultShuttleRemaining')?.addEventListener('change',applyResultShuttleRemaining);
 for(const id of ['resultShuttleUsed','resultShuttleRemaining'])$(id)?.addEventListener('keydown',event=>{if(event.key==='Enter'){event.preventDefault();event.currentTarget.blur()}});
 $('closeShuttleTubeManager').onclick=()=>$('shuttleTubeModal').classList.add('hidden');

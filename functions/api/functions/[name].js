@@ -20,6 +20,7 @@ const handlers = {
   'notify-config': pushConfig,
   'notify-subscription': pushSubscription,
   'notify-test': pushTest,
+  'opening-notice': openingNotice,
   'notification-health': pushHealth,
   'packing-reminder': packingReminder,
   'poll-deadline-reminder': pollDeadlineReminder,
@@ -86,3 +87,4 @@ export async function onRequest(context){
     });
   }
 }
+

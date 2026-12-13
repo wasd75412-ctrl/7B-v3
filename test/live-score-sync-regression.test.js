@@ -68,7 +68,7 @@ function harness(liveMatch=current,overrides={}){
     renderAll:()=>calls.render++,renderScore:()=>calls.render++,renderDashboard:()=>calls.render++,
     renderAndroidRemote:()=>calls.render++,announceSyncedScore:()=>{},syncLocalLinkOwner:()=>{},takeOverOwnBrowserScoring:()=>false,
     checkAchievementUnlocks:()=>{},checkBirthdayWish:()=>{},normalizeServeRuns:value=>value??{},
-    latestOfficialStartCommand:null,resumeUnappliedOfficialStart:()=>false,
+    latestOfficialStartCommand:null,resumeUnappliedOfficialStart:()=>false,queueOpeningNoticeSync:()=>{},
     finishMatch:()=>calls.finish++,saveLiveScoreSoon:()=>calls.publish++,saveSoon:()=>calls.publish++,persistMatchJournal:()=>{},persistHostSnapshot:()=>0,markHostSnapshotSynced:()=>{},
     setDoc:()=>{calls.publish++;return Promise.resolve()},
     serverTimestamp:()=>({serverTimestamp:true}),updateSyncBadge:()=>{},

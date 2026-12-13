@@ -71,6 +71,15 @@ test('當日中途換球桶時，舊桶已用的球仍計入繳費金額',()=>{
   assert.equal(sessionFeeNoticeFromRoom(room,'2026-10-04').amount,232);
 });
 
+test('以日期鍵記錄的本場用球仍計入繳費金額',()=>{
+  const room={
+    nextEvents:[{id:'e1',date:'2026-10-04',rentalTotal:1500}],
+    history:[{dateKey:'2026-10-04',teamA1:'p1',teamA2:'p2',teamB1:'p3',teamB2:'p4'}],
+    shuttleTubes:[{id:'t',name:'新桶',price:720,status:'active',sessionUsageKey:'date:2026-10-04',sessionUsedShuttles:2}]
+  };
+  assert.equal(sessionFeeNoticeFromRoom(room,'2026-10-04').amount,405);
+});
+
 test('繳費通知只送給出賽球員，點開後回到可複製帳號與回報繳費的畫面',()=>{
   const records=[{playerId:'early'},{playerId:'absent'},{playerId:'p2'}];
   assert.deepEqual(sessionFeeSubscriptionTargets(records,['early','p2']),[records[0],records[2]]);
@@ -90,3 +99,4 @@ test('伺服器從 Firestore 文件讀取球局、紀錄與管理員憑證',()=>
 test('無效繳費資料不會進入球局狀態',()=>{
   assert.deepEqual(normalizeEventPayments({p1:{status:'unknown'},'':{status:'pending'},p2:{status:'confirmed'}}),{p2:{status:'confirmed',reportedAt:'',confirmedAt:''}});
 });
+
