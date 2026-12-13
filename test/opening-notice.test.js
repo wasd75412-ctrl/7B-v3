@@ -22,6 +22,7 @@ test('opening notice names the slot and only the newest admin device',()=>{
 });
 
 test('opening notice is claimed once and sent only after the server recounts the slot',()=>{
+  assert.match(pagesSource,/import openingNotice from '\.\.\/\.\.\/\.\.\/netlify\/functions\/opening-notice\.mjs'/);
   assert.match(pagesSource,/'opening-notice': openingNotice/);
   assert.match(handlerSource,/onlyIfNew:true/);
   assert.match(handlerSource,/OPENING_NOTICE_PLAYER/);
@@ -35,4 +36,5 @@ test('opening notice is claimed once and sent only after the server recounts the
   assert.equal(room.roster[0].name,'建昱');
   assert.equal(room.schedulePoll.options[0].id,'wed');
 });
+
 
