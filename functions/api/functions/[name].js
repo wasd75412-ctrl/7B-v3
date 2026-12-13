@@ -7,6 +7,7 @@ import pushConfig from '../../../netlify/functions/push-config.mjs';
 import pushHealth from '../../../netlify/functions/push-health.mjs';
 import pushSubscription from '../../../netlify/functions/push-subscription.mjs';
 import pushTest from '../../../netlify/functions/push-test.mjs';
+import openingNotice from '../../../netlify/functions/opening-notice.mjs';
 import sessionFeeNotice from '../../../netlify/functions/session-fee-notice.mjs';
 import weeklyPoll from '../../../netlify/functions/weekly-poll.mjs';
 
@@ -87,4 +88,5 @@ export async function onRequest(context){
     });
   }
 }
+
 
