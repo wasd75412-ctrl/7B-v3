@@ -21,6 +21,7 @@ import { adminRoleButtonState, claimedAdminPlayerId, resolveAdminSessionToken } 
 import { updateAttendanceState } from './attendance.js';
 import { playedParticipantIds } from './session-participants.js';
 import { POLL_SLOT_CAPACITY, activePollDraftSelection, createPollDraft, newlyOpenedPollOptions, pollSlotParticipantCount, pollWasFinalized } from './poll.js';
+import { OPENING_NOTICE_PLAYER, openingBookingMessages } from './opening-notice.js';
 import { nonVoterPlayerIds, recruitingMessage, recruitingSlots } from './poll-recruiting.js';
 import { activateShuttleTube, adjustSessionShuttleUsage, createShuttleClickGuard, createShuttleTube, enforceLegacyActiveShuttleTube, finishShuttleTube, forgetShuttlePreset, keepNewerShuttleUsage, normalizeShuttleTubes, rememberShuttlePreset, restoreShuttleTube, seedShuttlePresets, sessionShuttleTotals, sessionShuttleUsage, setSessionShuttleRemaining, setSessionShuttleUsage, setShuttleRemaining, shuttleUnitPrice, softDeleteShuttleTube, updateShuttleTube } from './shuttle-tube.js';
 import { addFeats, careerAchievementBadges, longestServeRuns, maxDeficit, normalizeServeRuns, partnerRanking, playerFeats, rivalLists, unseenAchievements } from './player-achievements.js';
@@ -1519,6 +1520,20 @@ function updateConfirmOptionDetails(){
   updateConfirmParticipantDefault();updateConfirmEndTimeDefault();updateVenueMapPreviews();
   updateConfirmFeePreview();
 }
+function renderOpeningBooking(){
+  const box=$('openingBooking');
+  if(!box)return;
+  const rows=isHost||pname(ownedPlayerId()).trim()===OPENING_NOTICE_PLAYER?openingBookingMessages(state.schedulePoll||{}):[];
+  box.classList.toggle('hidden',!rows.length);
+  if(!rows.length){box.innerHTML='';return}
+  box.innerHTML=rows.map(row=>`<div class="opening-booking-row"><p>${esc(row.text)}</p><button class="btn" type="button" data-copy-opening-booking>複製</button></div>`).join('');
+  box.querySelectorAll('[data-copy-opening-booking]').forEach(button=>{button.onclick=()=>copyOpeningBooking(button.previousElementSibling?.textContent||'')});
+}
+async function copyOpeningBooking(text){
+  const value=String(text||'').trim();
+  if(!value)return;
+  try{await navigator.clipboard.writeText(value);alert('已複製')}catch{prompt('請複製：',value)}
+}
 function renderPoll(){
   if(!$('pollOptions'))return;
   const poll=state.schedulePoll||{status:'open',deadlineAt:'',options:[],votes:{},voterPlayers:{}};
@@ -1541,6 +1556,7 @@ function renderPoll(){
   const unavailableVoters=isHost?Object.entries(poll.votes||{}).filter(([,v])=>pollSelectionList(v).includes(POLL_UNAVAILABLE)).map(([hash])=>pname(poll.voterPlayers?.[hash]||'')).filter(n=>n!=='未知球員'):[];
   const unavailableRow=options.length&&(!closed||isHost)?`<label class="poll-option unavailable"><input class="viewer-enabled poll-choice poll-unavailable-choice" type="checkbox" value="${POLL_UNAVAILABLE}" ${mine.includes(POLL_UNAVAILABLE)?'checked':''} ${closed?'disabled':''}><div><strong>無法參加</strong>${isHost?`<div class="poll-voters">${unavailableVoters.length?`已選：${esc(unavailableVoters.join('、'))}`:'目前無人選擇'}</div>`:''}</div>${isHost?`<span class="poll-count">${unavailableCount} 人</span>`:''}</label>`:'';
   $('pollOptions').innerHTML=(dateRows+unavailableRow)||'<div class="poll-empty">尚無候選日期。</div>';
+  renderOpeningBooking();
   $('submitVote').disabled=closed||!options.length;
   all('.poll-date-choice').forEach(x=>x.onchange=()=>{if(x.checked){const no= document.querySelector('.poll-unavailable-choice');if(no)no.checked=false}rememberPollDraft()});
   const noChoice=document.querySelector('.poll-unavailable-choice');if(noChoice)noChoice.onchange=()=>{if(noChoice.checked)all('.poll-date-choice').forEach(x=>x.checked=false);rememberPollDraft()};
