@@ -46,7 +46,7 @@ test('opening notice is claimed once and sent only after the server recounts the
   assert.match(handlerSource,/onlyIfNew:true/);
   assert.match(handlerSource,/OPENING_NOTICE_PLAYER/);
   assert.match(handlerSource,/playerSubscriptions/);
-  assert.match(handlerSource,/opening-notice\/v2\//);
+  assert.match(handlerSource,/opening-notice\/v3\//);
   assert.match(handlerSource,/await store\.delete\(claimKey\)/);
   assert.match(handlerSource,/page=poll/);
   const room=openingRoomFromDocument({fields:{
