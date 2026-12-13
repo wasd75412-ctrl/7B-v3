@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { OPENING_NOTICE_PLAYER, newestPlayerSubscription, openingNoticeText, playerSubscriptions, rosterIdsNamed } from '../src/opening-notice.js';
+import { OPENING_NOTICE_PLAYER, newestPlayerSubscription, openingBookingMessage, openingBookingMessages, openingNoticeText, playerSubscriptions, rosterIdsNamed } from '../src/opening-notice.js';
 import { openingRoomFromDocument } from '../netlify/functions/opening-notice.mjs';
 
 const handlerSource = readFileSync(new URL('../netlify/functions/opening-notice.mjs', import.meta.url), 'utf8');
@@ -22,6 +22,24 @@ test('opening notice names the slot and only the newest admin device',()=>{
   assert.deepEqual(playerSubscriptions([early,stranger,latest],['admin','same']),[latest,early]);
 });
 
+test('opening booking sentence follows the slot headcount',()=>{
+  assert.equal(openingBookingMessage({date:'2026-12-16',time:'01:00'},5),'老闆我要預約12月16日（三）、01:00-04:00 一面場地');
+  assert.equal(openingBookingMessage({date:'2026-12-16',time:'01:00'},4),'老闆我要預約12月16日（三）、01:00-03:00 一面場地');
+  assert.equal(openingBookingMessage({date:'2026-12-16',time:'11:00'},4),'老闆我要預約12月16日（三）、11:00-13:00 一面場地');
+  assert.equal(openingBookingMessage({date:'2026-12-16',time:'11:00'},6),'老闆我要預約12月16日（三）、11:00-14:00 一面場地');
+  assert.equal(openingBookingMessage({date:'2026-12-19',time:'01:00'},5),'老闆我要預約12月19日（六）、01:00-03:00 一面場地');
+  assert.equal(openingBookingMessage({date:'2026-12-19',time:'01:00'},6),'老闆我要預約12月19日（六）、01:00-04:00 一面場地');
+  assert.equal(openingBookingMessage({date:'2026-12-20',time:'11:00'},5),'老闆我要預約12月20日（日）、11:00-13:00 一面場地');
+  assert.equal(openingBookingMessage({date:'2026-12-20',time:'11:00'},6),'老闆我要預約12月20日（日）、11:00-14:00 一面場地');
+  const poll={options:[{id:'wed',date:'2026-12-16',time:'01:00'},{id:'short',date:'2026-12-17',time:'01:00'}],votes:{a:'wed',b:'wed',c:'wed',d:'wed',e:'wed',f:'short'},voterPlayers:{a:'p1',b:'p2',c:'p3',d:'p4',e:'p5',f:'p1'}};
+  assert.deepEqual(openingBookingMessages(poll),[{id:'wed',text:'老闆我要預約12月16日（三）、01:00-04:00 一面場地'}]);
+  const mainSource=readFileSync(new URL('../src/main.js', import.meta.url), 'utf8');
+  const html=readFileSync(new URL('../index.html', import.meta.url), 'utf8');
+  assert.match(mainSource,/openingBookingMessages\(state\.schedulePoll/);
+  assert.match(mainSource,/OPENING_NOTICE_PLAYER/);
+  assert.match(html,/id="openingBooking"/);
+});
+
 test('opening notice is claimed once and sent only after the server recounts the slot',()=>{
   assert.match(pagesSource,/import openingNotice from '\.\.\/\.\.\/\.\.\/netlify\/functions\/opening-notice\.mjs'/);
   assert.match(pagesSource,/'opening-notice': openingNotice/);
@@ -38,6 +56,8 @@ test('opening notice is claimed once and sent only after the server recounts the
   assert.equal(room.roster[0].name,'建昱');
   assert.equal(room.schedulePoll.options[0].id,'wed');
 });
+
+
 
 
 
