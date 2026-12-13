@@ -6,22 +6,12 @@ const source=readFileSync(new URL('../android-remote/app/src/main/java/tw/club7b
 const camera=readFileSync(new URL('../android-remote/app/src/main/java/tw/club7b/scoreremote/LoopCameraActivity.java',import.meta.url),'utf8');
 const manifest=readFileSync(new URL('../android-remote/app/src/main/AndroidManifest.xml',import.meta.url),'utf8');
 
-test('recording quality can be lowered from 4K and is remembered',()=>{
+test('recording uses the phone camcorder profile without extra image processing',()=>{
   assert.match(camera,/rebindSelectedQuality\(\)/);
   assert.match(camera,/FallbackStrategy\.lowerQualityOrHigherThan\(Quality\.UHD\)/);
   assert.match(camera,/FallbackStrategy\.lowerQualityThan\(quality\)/);
-  assert.match(camera,/videoBitrate\(quality\)/);
-  assert.match(camera,/if \(quality == Quality\.UHD\) return 50_000_000/);
-  assert.match(camera,/LENS_INFO_HYPERFOCAL_DISTANCE/);
-  assert.match(camera,/CONTROL_VIDEO_STABILIZATION_MODE_OFF/);
-  assert.match(camera,/CONTROL_AE_TARGET_FPS_RANGE/);
-  assert.match(camera,/TONEMAP_MODE_HIGH_QUALITY/);
-  assert.match(camera,/NOISE_REDUCTION_MODE_FAST/);
-  assert.match(camera,/EDGE_MODE_HIGH_QUALITY/);
-  assert.doesNotMatch(camera,/NOISE_REDUCTION_MODE_HIGH_QUALITY/);
-  assert.doesNotMatch(camera,/EDGE_MODE_OFF/);
-  assert.match(camera,/if \(quality == Quality\.HD\) return 10_000_000/);
-  assert.match(camera,/return 20_000_000/);
+  assert.match(camera,/QualitySelector qualitySelector = QualitySelector\.from\(quality, fallback\)/);
+  assert.doesNotMatch(camera,/setTargetVideoEncodingBitRate|videoBitrate|CaptureRequest|RecordingToneCurve|TONEMAP_MODE|NOISE_REDUCTION_MODE|EDGE_MODE|CONTROL_VIDEO_STABILIZATION_MODE|LENS_FOCUS_DISTANCE|CONTROL_AE_TARGET_FPS_RANGE/);
   assert.match(camera,/Quality\.HD/);
   assert.match(camera,/putString\(QUALITY_KEY, next\)/);
   assert.doesNotMatch(camera,/qualityButton = new Button/);
@@ -137,6 +127,7 @@ test('keeps the recording status away from the top-left score board',()=>{
   assert.match(camera,/new FrameLayout\.LayoutParams\(-2, -2, Gravity\.BOTTOM \| Gravity\.CENTER_HORIZONTAL\);\s*recordingStage\.addView\(status, statusParams\)/);
   assert.doesNotMatch(camera,/recordingStage\.addView\(status, new FrameLayout\.LayoutParams\(-2, -2, Gravity\.TOP \| Gravity\.START\)\)/);
 });
+
 
 
 
