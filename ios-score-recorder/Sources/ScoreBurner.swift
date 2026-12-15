@@ -40,10 +40,15 @@ enum ScoreBurner {
         guard ready(asset), let videoTrack = asset.tracks(withMediaType: .video).first else { return false }
         let duration = CMTimeGetSeconds(asset.duration)
         guard duration.isFinite, duration > 0.05 else { return false }
-        let fitted = CGRect(origin: .zero, size: videoTrack.naturalSize).applying(videoTrack.preferredTransform)
+        var transform = videoTrack.preferredTransform
+        var fitted = CGRect(origin: .zero, size: videoTrack.naturalSize).applying(transform)
+        if abs(fitted.height) > abs(fitted.width) {
+            transform = transform.concatenating(CGAffineTransform(rotationAngle: -.pi / 2))
+            fitted = CGRect(origin: .zero, size: videoTrack.naturalSize).applying(transform)
+        }
         let canvas = CGSize(width: even(abs(fitted.width)), height: even(abs(fitted.height)))
         guard canvas.width >= 2, canvas.height >= 2 else { return false }
-        let upright = videoTrack.preferredTransform.concatenating(CGAffineTransform(translationX: -fitted.origin.x, y: -fitted.origin.y))
+        let upright = transform.concatenating(CGAffineTransform(translationX: -fitted.origin.x, y: -fitted.origin.y))
 
         let composition = AVMutableVideoComposition()
         composition.renderSize = canvas
@@ -159,15 +164,16 @@ enum ScoreBurner {
     }
 
     private static func boardFrame(_ canvas: CGSize) -> CGRect {
-        var boardHeight = canvas.height * 0.24
-        var boardWidth = boardHeight * 320 / 92
-        let maxWidth = canvas.width * 0.62
-        if boardWidth > maxWidth {
-            boardWidth = maxWidth
-            boardHeight = boardWidth * 92 / 320
+        let marginX = canvas.width * 0.03
+        let marginY = canvas.height * 0.03
+        var boardWidth = min(canvas.width * 0.32, canvas.width - marginX * 2)
+        var boardHeight = boardWidth * 92 / 320
+        let maxHeight = min(canvas.height * 0.16, canvas.height - marginY * 2)
+        if boardHeight > maxHeight {
+            boardHeight = maxHeight
+            boardWidth = boardHeight * 320 / 92
         }
-        let margin = min(canvas.width, canvas.height) * 0.03
-        return CGRect(x: margin, y: margin, width: boardWidth, height: boardHeight)
+        return CGRect(x: marginX, y: marginY, width: boardWidth, height: boardHeight)
     }
 
     private static func boardImage(_ sample: ScoreSample, size: CGSize) -> UIImage {
