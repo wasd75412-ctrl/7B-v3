@@ -132,6 +132,7 @@ final class RecorderViewController: UIViewController {
         backButton.isEnabled = !recorder.busy
         if let previewLayer, recorder.previewReady, previewLayer.session !== recorder.session {
             previewLayer.session = recorder.session
+            recorder.beginRecording()
         }
         orientPreview()
         if recorder.showAlert, !presentedAlert {
