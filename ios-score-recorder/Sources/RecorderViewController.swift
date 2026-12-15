@@ -28,6 +28,19 @@ final class RecorderViewController: UIViewController {
 
     required init?(coder: NSCoder) { fatalError("init(coder:) has not been implemented") }
 
+    override var supportedInterfaceOrientations: UIInterfaceOrientationMask { .landscape }
+    override var preferredInterfaceOrientationForPresentation: UIInterfaceOrientation { .landscapeRight }
+    override var shouldAutorotate: Bool { true }
+
+    override func viewWillTransition(to size: CGSize, with coordinator: UIViewControllerTransitionCoordinator) {
+        super.viewWillTransition(to: size, with: coordinator)
+        coordinator.animate(alongsideTransition: nil) { [weak self] _ in
+            guard let self else { return }
+            CaptureOrientation.capture(window: self.view.window)
+            self.orientPreview()
+        }
+    }
+
     override func viewDidLoad() {
         super.viewDidLoad()
         view.backgroundColor = .black
@@ -80,6 +93,7 @@ final class RecorderViewController: UIViewController {
         layer.frame = view.bounds
         view.layer.insertSublayer(layer, at: 0)
         previewLayer = layer
+        recorder.orientationWindow = { [weak self] in self?.view.window }
         recorder.objectWillChange.receive(on: DispatchQueue.main).sink { [weak self] _ in self?.renderSoon() }.store(in: &cancellables)
         scores.start()
         recorder.start()
@@ -122,6 +136,7 @@ final class RecorderViewController: UIViewController {
             boardView.isHidden = false
             linkPill.isHidden = true
             boardView.apply(board)
+            recorder.note(board)
         } else {
             boardView.isHidden = true
             linkPill.isHidden = false
@@ -132,6 +147,7 @@ final class RecorderViewController: UIViewController {
         backButton.isEnabled = !recorder.busy
         if let previewLayer, recorder.previewReady, previewLayer.session !== recorder.session {
             previewLayer.session = recorder.session
+            recorder.beginRecording()
         }
         orientPreview()
         if recorder.showAlert, !presentedAlert {
@@ -148,6 +164,7 @@ final class RecorderViewController: UIViewController {
 
     private func orientPreview() {
         guard let recorder, let previewLayer, recorder.previewReady, previewLayer.session?.isRunning == true, let connection = previewLayer.connection else { return }
+        CaptureOrientation.capture(window: view.window)
         CaptureOrientation.apply(connection)
     }
 
