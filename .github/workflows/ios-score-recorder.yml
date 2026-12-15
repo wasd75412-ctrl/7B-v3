@@ -42,6 +42,18 @@ jobs:
           set -euo pipefail
           APP=$(find build/SevenBScoreRecorder.xcarchive/Products/Applications -maxdepth 1 -name "*.app" -print -quit)
           test -n "$APP"
+          PLIST="$APP/Info.plist"
+          plutil -replace NSCameraUsageDescription -string '用於錄製比賽。' "$PLIST"
+          plutil -replace NSMicrophoneUsageDescription -string '用於錄製現場聲音。' "$PLIST"
+          plutil -replace NSPhotoLibraryAddUsageDescription -string '用於保存比賽影片。' "$PLIST"
+          plutil -replace CFBundleDisplayName -string '7B 錄影' "$PLIST"
+          plutil -replace CFBundleShortVersionString -string '1.4' "$PLIST"
+          plutil -replace CFBundleVersion -string '5' "$PLIST"
+          plutil -replace UIRequiresFullScreen -bool YES "$PLIST"
+          for key in NSCameraUsageDescription NSMicrophoneUsageDescription NSPhotoLibraryAddUsageDescription; do
+            grep -a -q "$key" "$PLIST"
+          done
+          grep -a -q '1.4' "$PLIST"
           BIN="$APP/$(basename "$APP" .app)"
           if nm -g "$BIN" | grep swift_task_enterThreadLocalContext | grep -q ' U '; then
             echo "The app still imports a Swift function missing on iOS 15.8."
