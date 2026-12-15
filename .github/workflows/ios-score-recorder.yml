@@ -40,8 +40,14 @@ jobs:
         working-directory: ios-score-recorder
         run: |
           set -euo pipefail
-          APP=$(find build/SevenBScoreRecorder.xcarchive/Products/Applications -maxdepth 1 -name "*.app" | head -n 1)
+          APP=$(find build/SevenBScoreRecorder.xcarchive/Products/Applications -maxdepth 1 -name "*.app" -print -quit)
           test -n "$APP"
+          BIN="$APP/$(basename "$APP" .app)"
+          if nm -g "$BIN" | grep swift_task_enterThreadLocalContext | grep -q ' U '; then
+            echo "The app still imports a Swift function missing on iOS 15.8."
+            nm -g "$BIN" | grep swift_task_enterThreadLocalContext
+            exit 1
+          fi
           rm -rf Payload
           mkdir Payload
           cp -R "$APP" Payload/
@@ -52,5 +58,11 @@ jobs:
           name: SevenBScoreRecorder-ipa
           path: ios-score-recorder/SevenBScoreRecorder.ipa
           retention-days: 30
+
+
+
+
+
+
 
 

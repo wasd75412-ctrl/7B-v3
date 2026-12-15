@@ -3,6 +3,7 @@
 <plist version="1.0"><dict>
 <key>CFBundleDisplayName</key><string>7B 錄影</string>
 <key>UILaunchScreen</key><dict/>
+<key>UIRequiresFullScreen</key><true/>
 <key>NSCameraUsageDescription</key><string>用於錄製比賽。</string>
 <key>NSMicrophoneUsageDescription</key><string>用於錄製現場聲音。</string>
 <key>NSPhotoLibraryAddUsageDescription</key><string>用於保存比賽影片。</string>
@@ -19,3 +20,4 @@
 <string>UIInterfaceOrientationLandscapeRight</string>
 </array>
 </dict></plist>
+

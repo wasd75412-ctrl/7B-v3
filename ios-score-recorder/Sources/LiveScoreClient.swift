@@ -136,62 +136,83 @@ enum LiveScoreParse {
     }
 }
 
-@MainActor
 final class LiveScoreClient: ObservableObject {
     @Published var board: Scoreboard?
     @Published var status = "連線中…"
-    private var task: Task<Void, Never>?
+    private var timer: Timer?
     private let roomId: String
+    private var refreshing = false
 
     init(roomId: String) { self.roomId = roomId }
 
     func start() {
-        guard task == nil else { return }
-        task = Task { [weak self] in
-            while !Task.isCancelled {
-                await self?.refresh()
-                try? await Task.sleep(nanoseconds: 1_000_000_000)
-            }
-        }
+        guard timer == nil else { return }
+        refresh()
+        let timer = Timer(timeInterval: 1, repeats: true) { [weak self] _ in self?.refresh() }
+        RunLoop.main.add(timer, forMode: .common)
+        self.timer = timer
     }
 
     func stop() {
-        task?.cancel()
-        task = nil
+        timer?.invalidate()
+        timer = nil
     }
 
-    private func refresh() async {
-        do {
-            async let room = get(path: "badmintonRooms/\(encodedRoom)")
-            async let live = get(path: "badmintonRooms/\(encodedRoom)/liveScore/current")
-            let roomResult = try await room
-            let liveResult = try await live
-            if roomResult.status == 404 {
-                board = nil
-                status = "找不到球局"
-                return
+    private func refresh() {
+        guard !refreshing else { return }
+        refreshing = true
+        let state = FetchState()
+        let updates = DispatchQueue(label: "tw.club7b.live-score")
+        let group = DispatchGroup()
+        group.enter()
+        get(path: "badmintonRooms/\(encodedRoom)") { result in
+            updates.async {
+                if case let .success(value) = result { state.room = value } else { state.failed = true }
+                group.leave()
             }
-            guard roomResult.status == 200, let roomJSON = roomResult.json else {
-                noteFailure()
-                return
+        }
+        group.enter()
+        get(path: "badmintonRooms/\(encodedRoom)/liveScore/current") { result in
+            updates.async {
+                if case let .success(value) = result { state.live = value } else { state.failed = true }
+                group.leave()
             }
-            let roomFields = FirestoreDecode.documentFields(roomJSON)
-            let liveFields = liveResult.status == 200 ? FirestoreDecode.documentFields(liveResult.json ?? [:]) : [:]
-            let match = LiveScoreParse.newer(LiveScoreParse.match(fields: roomFields), LiveScoreParse.match(fields: liveFields))
-            guard let match else {
-                board = nil
-                status = "等待比賽"
-                return
-            }
-            if let board = LiveScoreParse.board(match, names: LiveScoreParse.names(roster: roomFields)) {
-                self.board = board
-                status = ""
-            } else {
-                board = nil
-                status = "等待比賽"
-            }
-        } catch {
+        }
+        group.notify(queue: .main) { [weak self] in
+            guard let self else { return }
+            self.refreshing = false
+            self.apply(state)
+        }
+    }
+
+    private func apply(_ state: FetchState) {
+        if state.failed {
             noteFailure()
+            return
+        }
+        if state.room.status == 404 {
+            board = nil
+            status = "找不到球局"
+            return
+        }
+        guard state.room.status == 200, let roomJSON = state.room.json else {
+            noteFailure()
+            return
+        }
+        let roomFields = FirestoreDecode.documentFields(roomJSON)
+        let liveFields = state.live.status == 200 ? FirestoreDecode.documentFields(state.live.json ?? [:]) : [:]
+        let match = LiveScoreParse.newer(LiveScoreParse.match(fields: roomFields), LiveScoreParse.match(fields: liveFields))
+        guard let match else {
+            board = nil
+            status = "等待比賽"
+            return
+        }
+        if let board = LiveScoreParse.board(match, names: LiveScoreParse.names(roster: roomFields)) {
+            self.board = board
+            status = ""
+        } else {
+            board = nil
+            status = "等待比賽"
         }
     }
 
@@ -204,17 +225,37 @@ final class LiveScoreClient: ObservableObject {
         roomId.addingPercentEncoding(withAllowedCharacters: .urlPathAllowed) ?? roomId
     }
 
-    private func get(path: String) async throws -> (status: Int, json: [String: Any]?) {
+    private func get(path: String, completion: @escaping (Result<FetchPayload, Error>) -> Void) {
         guard let url = URL(string: "https://firestore.googleapis.com/v1/projects/badminton-7a1c3/databases/(default)/documents/\(path)?key=\(Self.apiKey)") else {
-            throw URLError(.badURL)
+            completion(.failure(URLError(.badURL)))
+            return
         }
-        let (data, response) = try await URLSession.shared.data(from: url)
-        let status = (response as? HTTPURLResponse)?.statusCode ?? 0
-        guard status == 200 else { return (status, nil) }
-        let json = try JSONSerialization.jsonObject(with: data) as? [String: Any]
-        return (status, json)
+        URLSession.shared.dataTask(with: url) { data, response, error in
+            if let error {
+                completion(.failure(error))
+                return
+            }
+            let status = (response as? HTTPURLResponse)?.statusCode ?? 0
+            guard status == 200, let data else {
+                completion(.success(FetchPayload(status: status, json: nil)))
+                return
+            }
+            let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any]
+            completion(.success(FetchPayload(status: status, json: json ?? nil)))
+        }.resume()
     }
 
     // Same public web client key. Room documents are world-readable.
     private static let apiKey = "AIzaSyBrakbTPK7UqEChPBI6pM8-i03IcLq0IvM"
+}
+
+private struct FetchPayload {
+    var status: Int
+    var json: [String: Any]?
+}
+
+private final class FetchState {
+    var room = FetchPayload(status: 0, json: nil)
+    var live = FetchPayload(status: 0, json: nil)
+    var failed = false
 }
