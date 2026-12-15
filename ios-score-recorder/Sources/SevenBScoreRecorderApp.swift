@@ -1,4 +1,5 @@
 import SwiftUI
+import UIKit
 
 @main
 struct SevenBScoreRecorderApp: App {
@@ -16,12 +17,7 @@ struct RootView: View {
                 RecorderScreen(roomId: roomId) { recording = false }
             } else {
                 VStack(spacing: 16) {
-                    TextField("房號", text: $draft)
-                        .textInputAutocapitalization(.characters)
-                        .disableAutocorrection(true)
-                        .textFieldStyle(.roundedBorder)
-                        .submitLabel(.go)
-                        .onSubmit(start)
+                    RoomCodeField(text: $draft, onSubmit: start)
                     Button("開始", action: start)
                         .buttonStyle(.borderedProminent)
                         .disabled(draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
@@ -41,6 +37,44 @@ struct RootView: View {
         draft = code
         roomId = code
         recording = true
+    }
+}
+
+struct RoomCodeField: UIViewRepresentable {
+    @Binding var text: String
+    var onSubmit: () -> Void
+
+    func makeUIView(context: Context) -> UITextField {
+        let field = UITextField()
+        field.placeholder = "房號"
+        field.autocapitalizationType = .allCharacters
+        field.autocorrectionType = .no
+        field.keyboardType = .asciiCapable
+        field.returnKeyType = .go
+        field.borderStyle = .roundedRect
+        field.delegate = context.coordinator
+        field.addTarget(context.coordinator, action: #selector(Coordinator.changed(_:)), for: .editingChanged)
+        return field
+    }
+
+    func updateUIView(_ field: UITextField, context: Context) {
+        if field.text != text { field.text = text }
+    }
+
+    func makeCoordinator() -> Coordinator { Coordinator(self) }
+
+    final class Coordinator: NSObject, UITextFieldDelegate {
+        var parent: RoomCodeField
+        init(_ parent: RoomCodeField) { self.parent = parent }
+
+        @objc func changed(_ field: UITextField) {
+            parent.text = field.text ?? ""
+        }
+
+        func textFieldShouldReturn(_ field: UITextField) -> Bool {
+            parent.onSubmit()
+            return true
+        }
     }
 }
 
@@ -115,4 +149,3 @@ struct RecorderScreen: View {
         }
     }
 }
-
