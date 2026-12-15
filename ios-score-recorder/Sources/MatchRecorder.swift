@@ -1,6 +1,28 @@
-MatchRecorder.swift 187L cognitive
-// d:\Data\ChatGPT\7B羽球社\ios-score-recorder\Sources\MatchRecorder.swift
-§ function function (L26-L42)
+import AVFoundation
+import Combine
+import Photos
+
+final class MatchRecorder: NSObject, ObservableObject, AVCaptureFileOutputRecordingDelegate {
+    let session = AVCaptureSession()
+    @Published var status = "相機準備中…"
+    @Published var alertMessage = ""
+    @Published var showAlert = false
+    @Published var busy = false
+    @Published var finished = false
+
+    private let output = AVCaptureMovieFileOutput()
+    private let queue = DispatchQueue(label: "tw.club7b.score-recorder")
+    private var intent: Intent = .none
+    private var pendingURL: URL?
+    private var configured = false
+
+    func start() async {
+        let camera = await AVCaptureDevice.requestAccess(for: .video)
+        guard camera else { present("需要允許相機權限。"); return }
+        _ = await AVCaptureDevice.requestAccess(for: .audio)
+        queue.async { [weak self] in self?.configureAndStart() }
+    }
+
     func stopSaving() {
         queue.async { [weak self] in
             guard let self else { return }
@@ -18,8 +40,7 @@ MatchRecorder.swift 187L cognitive
             output.stopRecording()
         }
     }
-// ... 1 lines omitted
-§ function function (L44-L55)
+
     func discard() {
         queue.async { [weak self] in
             guard let self, intent == .none else { return }
@@ -32,8 +53,7 @@ MatchRecorder.swift 187L cognitive
             }
         }
     }
-// ... 1 lines omitted
-§ function function (L57-L64)
+
     func leaveIfIdle() {
         queue.async { [weak self] in
             guard let self, intent == .none else { return }
@@ -42,8 +62,7 @@ MatchRecorder.swift 187L cognitive
             else { removePending() }
         }
     }
-// ... 1 lines omitted
-§ function function (L66-L87)
+
     private func configureAndStart() {
         guard !configured else { return }
         configured = true
@@ -66,8 +85,7 @@ MatchRecorder.swift 187L cognitive
         }
         output.startRecording(to: url, recordingDelegate: self)
     }
-// ... 1 lines omitted
-§ function function (L89-L103)
+
     private func installCamera() -> Bool {
         guard let camera = AVCaptureDevice.default(.builtInWideAngleCamera, for: .video, position: .back),
               let cameraInput = try? AVCaptureDeviceInput(device: camera),
@@ -83,8 +101,14 @@ MatchRecorder.swift 187L cognitive
         }
         return true
     }
-// ... 8 lines omitted
-§ function function (L112-L133)
+
+    func fileOutput(_ output: AVCaptureFileOutput, didStartRecordingTo fileURL: URL, from connections: [AVCaptureConnection]) {
+        DispatchQueue.main.async { [weak self] in
+            guard let self, !self.busy else { return }
+            self.status = "● 錄影中"
+        }
+    }
+
     func fileOutput(_ output: AVCaptureFileOutput, didFinishRecordingTo outputFileURL: URL, from connections: [AVCaptureConnection], error: Error?) {
         queue.async { [weak self] in
             guard let self else { return }
@@ -107,8 +131,7 @@ MatchRecorder.swift 187L cognitive
             DispatchQueue.main.async { self.finished = true }
         }
     }
-// ... 1 lines omitted
-§ function function (L135-L167)
+
     private func persist(_ url: URL) {
         Task { [weak self] in
             guard let self else { return }
@@ -142,5 +165,23 @@ MatchRecorder.swift 187L cognitive
             }
         }
     }
-7/16 chunks shown (1051 tokens)
-[lean-ctx] full source: read "d:\Data\ChatGPT\7B羽球社\ios-score-recorder\Sources\MatchRecorder.swift" directly (no MCP)  ·  or ctx_read("d:\Data\ChatGPT\7B羽球社\ios-score-recorder\Sources\MatchRecorder.swift", mode="full")
+
+    private func removePending() {
+        if let url = pendingURL { try? FileManager.default.removeItem(at: url) }
+        pendingURL = nil
+    }
+
+    private func recordingSucceeded(_ error: Error?) -> Bool {
+        guard let error else { return true }
+        return ((error as NSError).userInfo[AVErrorRecordingSuccessfullyFinishedKey] as? Bool) == true
+    }
+
+    private func present(_ message: String) {
+        DispatchQueue.main.async { [weak self] in
+            self?.alertMessage = message
+            self?.showAlert = true
+        }
+    }
+
+    private enum Intent { case none, save, discard }
+}
