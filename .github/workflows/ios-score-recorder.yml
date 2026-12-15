@@ -10,7 +10,7 @@ on:
 
 jobs:
   ipa:
-    runs-on: macos-13
+    runs-on: macos-15
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
@@ -52,4 +52,5 @@ jobs:
           name: SevenBScoreRecorder-ipa
           path: ios-score-recorder/SevenBScoreRecorder.ipa
           retention-days: 30
+
 
