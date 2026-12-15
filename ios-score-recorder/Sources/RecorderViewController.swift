@@ -31,6 +31,7 @@ final class RecorderViewController: UIViewController {
     override func viewDidLoad() {
         super.viewDidLoad()
         view.backgroundColor = .black
+        view.isOpaque = true
         boardView.isHidden = true
         style(linkLabel, in: linkPill)
         style(recordLabel, in: recordPill)
@@ -68,6 +69,8 @@ final class RecorderViewController: UIViewController {
     override func viewDidAppear(_ animated: Bool) {
         super.viewDidAppear(animated)
         UIApplication.shared.isIdleTimerDisabled = true
+        view.window?.backgroundColor = .black
+        view.window?.isOpaque = true
         guard !didStart else { return }
         didStart = true
         let recorder = MatchRecorder()

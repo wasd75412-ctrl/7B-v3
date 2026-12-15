@@ -3,92 +3,109 @@ import UIKit
 
 @main
 struct SevenBScoreRecorderApp: App {
-    var body: some Scene { WindowGroup { RootView() } }
-}
-
-struct RootView: View {
-    @AppStorage("scoreRecorderRoomId") private var roomId = ""
-    @State private var draft = ""
-    @State private var recording = false
-
-    var body: some View {
-        Group {
-            if recording {
-                RecorderHost(roomId: roomId) { recording = false }
-            } else {
-                VStack(spacing: 16) {
-                    Text("1.4")
-                        .font(.title.bold())
-                        .foregroundColor(.white)
-                    RoomCodeField(text: $draft, onSubmit: start)
-                    Button("開始", action: start)
-                        .buttonStyle(.borderedProminent)
-                        .disabled(draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
-                }
-                .padding(24)
-                .frame(maxWidth: 360)
-                .onAppear { if draft.isEmpty { draft = roomId } }
-            }
+    var body: some Scene {
+        WindowGroup {
+            RootHost()
+                .ignoresSafeArea()
+                .background(Color.black)
         }
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .background(Color.black)
-    }
-
-    private func start() {
-        let code = draft.trimmingCharacters(in: .whitespacesAndNewlines).uppercased()
-        guard !code.isEmpty else { return }
-        UIApplication.shared.sendAction(#selector(UIResponder.resignFirstResponder), to: nil, from: nil, for: nil)
-        draft = code
-        roomId = code
-        DispatchQueue.main.async { recording = true }
     }
 }
 
-struct RoomCodeField: UIViewRepresentable {
-    @Binding var text: String
-    var onSubmit: () -> Void
+struct RootHost: UIViewControllerRepresentable {
+    func makeUIViewController(context: Context) -> RootViewController {
+        RootViewController()
+    }
 
-    func makeUIView(context: Context) -> UITextField {
-        let field = UITextField()
+    func updateUIViewController(_ controller: RootViewController, context: Context) {
+        controller.view.backgroundColor = .black
+        controller.view.isOpaque = true
+    }
+}
+
+final class RootViewController: UIViewController, UITextFieldDelegate {
+    private let field = UITextField()
+    private let startButton = UIButton(type: .system)
+    private var waitingForKeyboard = false
+
+    override func viewDidLoad() {
+        super.viewDidLoad()
+        view.backgroundColor = .black
+        view.isOpaque = true
+
+        let version = UILabel()
+        version.text = "1.5"
+        version.textColor = .white
+        version.font = .boldSystemFont(ofSize: 28)
+        version.textAlignment = .center
+
         field.placeholder = "房號"
         field.autocapitalizationType = .allCharacters
         field.autocorrectionType = .no
         field.keyboardType = .asciiCapable
         field.returnKeyType = .go
         field.borderStyle = .roundedRect
-        field.delegate = context.coordinator
-        field.addTarget(context.coordinator, action: #selector(Coordinator.changed(_:)), for: .editingChanged)
-        return field
+        field.delegate = self
+        field.text = UserDefaults.standard.string(forKey: "scoreRecorderRoomId") ?? ""
+
+        startButton.setTitle("開始", for: .normal)
+        startButton.setTitleColor(.white, for: .normal)
+        startButton.titleLabel?.font = .boldSystemFont(ofSize: 17)
+        startButton.backgroundColor = UIColor(red: 0, green: 0.478, blue: 1, alpha: 1)
+        startButton.layer.cornerRadius = 8
+        startButton.contentEdgeInsets = UIEdgeInsets(top: 10, left: 18, bottom: 10, right: 18)
+        startButton.addTarget(self, action: #selector(startTapped), for: .touchUpInside)
+
+        let column = UIStackView(arrangedSubviews: [version, field, startButton])
+        column.axis = .vertical
+        column.spacing = 16
+        column.translatesAutoresizingMaskIntoConstraints = false
+        view.addSubview(column)
+        NSLayoutConstraint.activate([
+            column.centerXAnchor.constraint(equalTo: view.centerXAnchor),
+            column.centerYAnchor.constraint(equalTo: view.centerYAnchor),
+            column.widthAnchor.constraint(equalToConstant: 280),
+            field.heightAnchor.constraint(equalToConstant: 44)
+        ])
     }
 
-    func updateUIView(_ field: UITextField, context: Context) {
-        if field.text != text { field.text = text }
+    override func viewDidAppear(_ animated: Bool) {
+        super.viewDidAppear(animated)
+        view.window?.backgroundColor = .black
+        view.window?.isOpaque = true
     }
 
-    func makeCoordinator() -> Coordinator { Coordinator(self) }
+    func textFieldShouldReturn(_ textField: UITextField) -> Bool {
+        startTapped()
+        return false
+    }
 
-    final class Coordinator: NSObject, UITextFieldDelegate {
-        var parent: RoomCodeField
-        init(_ parent: RoomCodeField) { self.parent = parent }
-
-        @objc func changed(_ field: UITextField) {
-            parent.text = field.text ?? ""
+    @objc private func startTapped() {
+        let code = (field.text ?? "").trimmingCharacters(in: .whitespacesAndNewlines).uppercased()
+        guard !code.isEmpty, presentedViewController == nil, !waitingForKeyboard else { return }
+        field.text = code
+        UserDefaults.standard.set(code, forKey: "scoreRecorderRoomId")
+        let show = { [weak self] in self?.showRecorder(code) }
+        guard field.isFirstResponder else {
+            show()
+            return
         }
-
-        func textFieldShouldReturn(_ field: UITextField) -> Bool {
-            parent.onSubmit()
-            return true
+        waitingForKeyboard = true
+        var token: NSObjectProtocol?
+        token = NotificationCenter.default.addObserver(forName: UIResponder.keyboardDidHideNotification, object: nil, queue: .main) { [weak self] _ in
+            if let token { NotificationCenter.default.removeObserver(token) }
+            self?.waitingForKeyboard = false
+            show()
         }
-    }
-}
-
-struct RecorderHost: UIViewControllerRepresentable {
-    let roomId: String
-    let onClose: () -> Void
-
-    func makeUIViewController(context: Context) -> RecorderViewController {
-        RecorderViewController(roomId: roomId, onClose: onClose)
+        field.resignFirstResponder()
     }
 
-    func updateUIViewController(_ controller: RecorderViewController, context: Context) {}
+    private func showRecorder(_ code: String) {
+        guard presentedViewController == nil else { return }
+        let recorder = RecorderViewController(roomId: code) { [weak self] in
+            self?.dismiss(animated: false)
+        }
+        recorder.modalPresentationStyle = .fullScreen
+        present(recorder, animated: false)
+    }
 }

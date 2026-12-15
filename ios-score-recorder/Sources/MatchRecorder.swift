@@ -133,7 +133,15 @@ final class MatchRecorder: NSObject, ObservableObject, AVCaptureFileOutputRecord
                 }
                 return
             }
-            DispatchQueue.main.async { self.finished = true }
+            if intent == .discard {
+                DispatchQueue.main.async { self.finished = true }
+                return
+            }
+            DispatchQueue.main.async {
+                self.busy = false
+                self.status = "錄影中斷"
+                self.present("錄影中斷")
+            }
         }
     }
 
@@ -184,6 +192,7 @@ final class MatchRecorder: NSObject, ObservableObject, AVCaptureFileOutputRecord
 
     private func present(_ message: String) {
         DispatchQueue.main.async { [weak self] in
+            self?.status = message
             self?.alertMessage = message
             self?.showAlert = true
         }
