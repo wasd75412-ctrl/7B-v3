@@ -18,6 +18,7 @@ final class MatchRecorder: NSObject, ObservableObject, AVCaptureFileOutputRecord
     private var configured = false
 
     func start() {
+        CaptureOrientation.capture()
         AVCaptureDevice.requestAccess(for: .video) { [weak self] camera in
             guard let self else { return }
             guard camera else { self.present("需要允許相機權限。"); return }
@@ -36,7 +37,11 @@ final class MatchRecorder: NSObject, ObservableObject, AVCaptureFileOutputRecord
             }
             guard intent == .none else { return }
             guard output.isRecording else {
-                DispatchQueue.main.async { self.status = "錄影正在準備中" }
+                DispatchQueue.main.async {
+                    self.busy = false
+                    self.status = "沒有可保存的影片"
+                    self.finished = true
+                }
                 return
             }
             intent = .save
@@ -83,12 +88,10 @@ final class MatchRecorder: NSObject, ObservableObject, AVCaptureFileOutputRecord
             return
         }
         session.startRunning()
-        let url = FileManager.default.temporaryDirectory.appendingPathComponent("7b-score-\(UUID().uuidString).mov")
-        DispatchQueue.main.sync {
-            if let connection = self.output.connection(with: .video) { CaptureOrientation.apply(connection) }
-        }
-        output.startRecording(to: url, recordingDelegate: self)
         DispatchQueue.main.async { self.previewReady = true }
+        let url = FileManager.default.temporaryDirectory.appendingPathComponent("7b-score-\(UUID().uuidString).mov")
+        if let connection = output.connection(with: .video) { CaptureOrientation.apply(connection) }
+        output.startRecording(to: url, recordingDelegate: self)
     }
 
     private func installCamera() -> Bool {
@@ -122,6 +125,12 @@ final class MatchRecorder: NSObject, ObservableObject, AVCaptureFileOutputRecord
                 DispatchQueue.main.async { self.persist(outputFileURL) }
                 return
             }
+            let bytes = (try? FileManager.default.attributesOfItem(atPath: outputFileURL.path)[.size] as? NSNumber)?.int64Value ?? 0
+            if intent == .save, recordingSucceeded(error) || bytes > 0 {
+                pendingURL = outputFileURL
+                DispatchQueue.main.async { self.persist(outputFileURL) }
+                return
+            }
             try? FileManager.default.removeItem(at: outputFileURL)
             pendingURL = nil
             if intent == .save {
@@ -129,6 +138,7 @@ final class MatchRecorder: NSObject, ObservableObject, AVCaptureFileOutputRecord
                 DispatchQueue.main.async {
                     self.busy = false
                     self.status = "影片保存失敗"
+                    self.finished = true
                     self.present("影片保存失敗")
                 }
                 return
@@ -172,7 +182,8 @@ final class MatchRecorder: NSObject, ObservableObject, AVCaptureFileOutputRecord
                     self.queue.async { [weak self] in self?.intent = .none }
                     DispatchQueue.main.async {
                         self.busy = false
-                        self.status = "尚未保存"
+                        self.status = "影片保存失敗"
+                        self.finished = true
                         self.present("影片保存失敗")
                     }
                 }

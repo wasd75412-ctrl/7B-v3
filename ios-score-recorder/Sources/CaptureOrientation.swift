@@ -2,12 +2,18 @@ import AVFoundation
 import UIKit
 
 enum CaptureOrientation {
-    // Back-camera sensor orientation mapped from the current interface.
-    static func apply(_ connection: AVCaptureConnection) {
-        let interface = UIApplication.shared.connectedScenes
+    private static var cached = UIInterfaceOrientation.portrait
+
+    // Read on the main thread before the capture queue starts.
+    static func capture() {
+        cached = UIApplication.shared.connectedScenes
             .compactMap { $0 as? UIWindowScene }
             .first(where: { $0.activationState == .foregroundActive })?
-            .interfaceOrientation ?? .landscapeRight
+            .interfaceOrientation ?? .portrait
+    }
+
+    static func apply(_ connection: AVCaptureConnection) {
+        let interface = cached
         if #available(iOS 17.0, *) {
             let angle = rotationAngle(for: interface)
             if connection.isVideoRotationAngleSupported(angle) {
