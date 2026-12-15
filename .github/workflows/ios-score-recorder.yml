@@ -26,23 +26,18 @@ jobs:
         working-directory: ios-score-recorder
         run: |
           set -euo pipefail
-          DEVELOPER="$(xcode-select -p)"
-          echo "Developer: $DEVELOPER"
-          echo "---- Swift compatibility files ----"
-          find "$DEVELOPER" -name 'libswiftCompatibility*' -print || true
-          CONCURRENCY="$(find "$DEVELOPER" -type f -name 'libswiftCompatibilityConcurrency.dylib' ! -path '*simulator*' ! -path '*Simulator*' -print -quit || true)"
-          if [ -z "$CONCURRENCY" ]; then
-            echo "No iPhone Swift compatibility library was found."
-            exit 1
-          fi
-          LIBDIR="$(dirname "$CONCURRENCY")"
+          LIBDIR="$(xcode-select -p)/Toolchains/XcodeDefault.xctoolchain/usr/lib/swift/iphoneos"
+          test -f "$LIBDIR/libswiftCompatibilityConcurrency.a"
           EXTRA=""
-          for lib in "$LIBDIR"/libswiftCompatibility*.dylib; do
-            base="$(basename "$lib" .dylib)"
-            EXTRA="$EXTRA -l${base#lib}"
+          for lib in \
+            "$LIBDIR/libswiftCompatibilityConcurrency.a" \
+            "$LIBDIR/libswiftCompatibility56.a" \
+            "$LIBDIR/libswiftCompatibilityDynamicReplacements.a" \
+            "$LIBDIR/libswiftCompatibilityPacks.a"
+          do
+            EXTRA="$EXTRA -Wl,-force_load,$lib"
           done
-          echo "Swift compatibility directory: $LIBDIR"
-          echo "Extra link flags:$EXTRA"
+          echo "Force-loading:$EXTRA"
           xcodebuild -project SevenBScoreRecorder.xcodeproj \
             -scheme SevenBScoreRecorder \
             -configuration Release \
@@ -52,9 +47,7 @@ jobs:
             CODE_SIGNING_ALLOWED=NO \
             CODE_SIGNING_REQUIRED=NO \
             CODE_SIGN_IDENTITY="" \
-            "LIBRARY_SEARCH_PATHS=\$(inherited) $LIBDIR" \
             "OTHER_LDFLAGS=\$(inherited)$EXTRA"
-          printf '%s\n' "$LIBDIR" > build/swift-libdir.txt
 
       - name: Package IPA
         working-directory: ios-score-recorder
@@ -62,34 +55,9 @@ jobs:
           set -euo pipefail
           APP=$(find build/SevenBScoreRecorder.xcarchive/Products/Applications -maxdepth 1 -name "*.app" | head -n 1)
           test -n "$APP"
-          LIBDIR="$(cat build/swift-libdir.txt)"
-          mkdir -p "$APP/Frameworks"
-          cp "$LIBDIR"/libswiftCompatibility*.dylib "$APP/Frameworks/"
           BIN="$APP/$(basename "$APP" .app)"
-          install_name_tool -add_rpath @executable_path/Frameworks "$BIN" || true
-          for dylib in "$APP/Frameworks/"*.dylib; do
-            name="$(basename "$dylib")"
-            install_name_tool -id "@rpath/$name" "$dylib"
-            deps="$(otool -L "$BIN" | awk 'NR>1 { print $1 }')"
-            for dep in $deps; do
-              if [ "$(basename "$dep")" = "$name" ] && [ "$dep" != "@rpath/$name" ]; then
-                install_name_tool -change "$dep" "@rpath/$name" "$BIN"
-              fi
-            done
-          done
-          for dylib in "$APP/Frameworks/"*.dylib; do
-            deps="$(otool -L "$dylib" | awk 'NR>1 { print $1 }')"
-            for dep in $deps; do
-              base="$(basename "$dep")"
-              if [ -f "$APP/Frameworks/$base" ] && [ "$dep" != "@rpath/$base" ]; then
-                install_name_tool -change "$dep" "@rpath/$base" "$dylib"
-              fi
-            done
-          done
-          echo "Linked libraries:"
-          otool -L "$BIN"
-          otool -L "$BIN" | grep -q libswiftCompatibilityConcurrency
-          test -f "$APP/Frameworks/libswiftCompatibilityConcurrency.dylib"
+          nm -g "$BIN" | grep swift_task_enterThreadLocalContext
+          nm -g "$BIN" | grep swift_task_enterThreadLocalContext | grep -qv ' U '
           rm -rf Payload
           mkdir Payload
           cp -R "$APP" Payload/
@@ -100,6 +68,7 @@ jobs:
           name: SevenBScoreRecorder-ipa
           path: ios-score-recorder/SevenBScoreRecorder.ipa
           retention-days: 30
+
 
 
 
