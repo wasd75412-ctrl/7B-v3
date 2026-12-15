@@ -18,7 +18,7 @@ struct RootView: View {
                 VStack(spacing: 16) {
                     TextField("房號", text: $draft)
                         .textInputAutocapitalization(.characters)
-                        .autocorrectionDisabled()
+                        .disableAutocorrection(true)
                         .textFieldStyle(.roundedBorder)
                         .submitLabel(.go)
                         .onSubmit(start)
@@ -115,3 +115,4 @@ struct RecorderScreen: View {
         }
     }
 }
+
