@@ -26,9 +26,15 @@ jobs:
         working-directory: ios-score-recorder
         run: |
           set -euo pipefail
-          TOOLCHAIN="$(xcode-select -p)/Toolchains/XcodeDefault.xctoolchain"
-          CONCURRENCY="$(find "$TOOLCHAIN/usr/lib" -type f -path '*iphoneos*' -name 'libswiftCompatibilityConcurrency.dylib' -print -quit)"
-          test -n "$CONCURRENCY"
+          DEVELOPER="$(xcode-select -p)"
+          echo "Developer: $DEVELOPER"
+          echo "---- Swift compatibility files ----"
+          find "$DEVELOPER" -name 'libswiftCompatibility*' -print || true
+          CONCURRENCY="$(find "$DEVELOPER" -type f -name 'libswiftCompatibilityConcurrency.dylib' ! -path '*simulator*' ! -path '*Simulator*' -print -quit || true)"
+          if [ -z "$CONCURRENCY" ]; then
+            echo "No iPhone Swift compatibility library was found."
+            exit 1
+          fi
           LIBDIR="$(dirname "$CONCURRENCY")"
           EXTRA=""
           for lib in "$LIBDIR"/libswiftCompatibility*.dylib; do
@@ -94,6 +100,7 @@ jobs:
           name: SevenBScoreRecorder-ipa
           path: ios-score-recorder/SevenBScoreRecorder.ipa
           retention-days: 30
+
 
 
 
