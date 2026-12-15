@@ -1,0 +1,16 @@
+name: SevenBScoreRecorder
+options:
+  bundleIdPrefix: tw.club7b
+targets:
+  SevenBScoreRecorder:
+    type: application
+    platform: iOS
+    deploymentTarget: "16.0"
+    sources: [Sources]
+    info:
+      path: Sources/Info.plist
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: tw.club7b.scorerecorder
+        SWIFT_VERSION: 5.0
+        TARGETED_DEVICE_FAMILY: "1,2"
