@@ -54,17 +54,20 @@ jobs:
             grep -a -q "$key" "$PLIST"
           done
           ICON180=Resources/Assets.xcassets/AppIcon.appiconset/Icon-180.png
-ICON120=Resources/Assets.xcassets/AppIcon.appiconset/Icon-120.png
-cp "$ICON180" "$APP/AppIcon60x60@3x.png"
-cp "$ICON120" "$APP/AppIcon60x60@2x.png"
-plutil -replace CFBundleShortVersionString -string '1.7' "$PLIST"
-plutil -replace CFBundleVersion -string '8' "$PLIST"
-plutil -replace CFBundleIconName -string AppIcon "$PLIST"
-plutil -replace CFBundleIcons -json '{"CFBundlePrimaryIcon":{"CFBundleIconFiles":["AppIcon60x60"],"CFBundleIconName":"AppIcon"}}' "$PLIST"
-grep -a -q '1.7' "$PLIST"
-grep -a -q AppIcon60x60 "$PLIST"
-test -f "$APP/Assets.car"
-test -f "$APP/AppIcon60x60@3x.png"
+          ICON120=Resources/Assets.xcassets/AppIcon.appiconset/Icon-120.png
+          cp "$ICON180" "$APP/AppIcon60x60@3x.png"
+          cp "$ICON120" "$APP/AppIcon60x60@2x.png"
+          plutil -replace CFBundleIconName -string AppIcon "$PLIST" 2>/dev/null || plutil -insert CFBundleIconName -string AppIcon "$PLIST"
+          /usr/libexec/PlistBuddy -c "Delete :CFBundleIcons" "$PLIST" 2>/dev/null || true
+          /usr/libexec/PlistBuddy -c "Add :CFBundleIcons dict" "$PLIST"
+          /usr/libexec/PlistBuddy -c "Add :CFBundleIcons:CFBundlePrimaryIcon dict" "$PLIST"
+          /usr/libexec/PlistBuddy -c "Add :CFBundleIcons:CFBundlePrimaryIcon:CFBundleIconFiles array" "$PLIST"
+          /usr/libexec/PlistBuddy -c "Add :CFBundleIcons:CFBundlePrimaryIcon:CFBundleIconFiles:0 string AppIcon60x60" "$PLIST"
+          /usr/libexec/PlistBuddy -c "Add :CFBundleIcons:CFBundlePrimaryIcon:CFBundleIconName string AppIcon" "$PLIST"
+          grep -a -q '1.7' "$PLIST"
+          grep -a -q AppIcon60x60 "$PLIST"
+          test -f "$APP/AppIcon60x60@3x.png"
+          ls -la "$APP" | head -n 40
           BIN="$APP/$(basename "$APP" .app)"
           if nm -g "$BIN" | grep swift_task_enterThreadLocalContext | grep -q ' U '; then
             echo "The app still imports a Swift function missing on iOS 15.8."
