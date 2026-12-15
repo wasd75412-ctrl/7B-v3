@@ -1,5 +1,4 @@
 import AVFoundation
-import CoreImage
 import UIKit
 
 struct ScoreSample {
@@ -11,183 +10,209 @@ struct ScoreSample {
 }
 
 enum ScoreBurner {
-    static func export(source: URL, samples: [ScoreSample]) -> URL? {
-        let asset = AVAsset(url: source)
-        guard let videoTrack = asset.tracks(withMediaType: .video).first else { return nil }
-        let outputURL = FileManager.default.temporaryDirectory.appendingPathComponent("7b-score-burn-\(UUID().uuidString).mov")
-        guard let reader = try? AVAssetReader(asset: asset),
-              let writer = try? AVAssetWriter(outputURL: outputURL, fileType: .mov) else { return nil }
+    private static var activeExport: AVAssetExportSession?
 
-        let videoReader = AVAssetReaderTrackOutput(track: videoTrack, outputSettings: [
-            kCVPixelBufferPixelFormatTypeKey as String: kCVPixelFormatType_32BGRA
-        ])
-        videoReader.alwaysCopiesSampleData = false
-        guard reader.canAdd(videoReader) else { return nil }
-        reader.add(videoReader)
-
-        let audioTrack = asset.tracks(withMediaType: .audio).first
-        var audioWriter: AVAssetWriterInput?
-        if audioTrack != nil {
-            let input = AVAssetWriterInput(mediaType: .audio, outputSettings: nil)
-            input.expectsMediaDataInRealTime = false
-            if writer.canAdd(input) {
-                writer.add(input)
-                audioWriter = input
+    static func export(source: URL, samples: [ScoreSample], progress: @escaping (Double) -> Void) -> URL? {
+        let asset = AVURLAsset(url: source)
+        let group = DispatchGroup()
+        group.enter()
+        var output: URL?
+        asset.loadValuesAsynchronously(forKeys: ["tracks", "duration"]) {
+            DispatchQueue.main.async {
+                let started = start(asset, samples: samples, progress: progress) { url in
+                    output = url
+                    group.leave()
+                }
+                if !started { group.leave() }
             }
         }
+        group.wait()
+        return output
+    }
 
+    private static func ready(_ asset: AVAsset) -> Bool {
+        var error: NSError?
+        return asset.statusOfValue(forKey: "tracks", error: &error) == .loaded
+            && asset.statusOfValue(forKey: "duration", error: &error) == .loaded
+    }
+
+    private static func start(_ asset: AVAsset, samples: [ScoreSample], progress: @escaping (Double) -> Void, finish: @escaping (URL?) -> Void) -> Bool {
+        guard ready(asset), let videoTrack = asset.tracks(withMediaType: .video).first else { return false }
+        let duration = CMTimeGetSeconds(asset.duration)
+        guard duration.isFinite, duration > 0.05 else { return false }
         let fitted = CGRect(origin: .zero, size: videoTrack.naturalSize).applying(videoTrack.preferredTransform)
-        let width = even(abs(fitted.width))
-        let height = even(abs(fitted.height))
-        guard width >= 2, height >= 2 else { return nil }
+        let canvas = CGSize(width: even(abs(fitted.width)), height: even(abs(fitted.height)))
+        guard canvas.width >= 2, canvas.height >= 2 else { return false }
+        let upright = videoTrack.preferredTransform.concatenating(CGAffineTransform(translationX: -fitted.origin.x, y: -fitted.origin.y))
 
-        let videoSettings: [String: Any] = [
-            AVVideoCodecKey: AVVideoCodecType.h264,
-            AVVideoWidthKey: width,
-            AVVideoHeightKey: height,
-            AVVideoCompressionPropertiesKey: [
-                AVVideoAverageBitRateKey: 8_000_000
-            ]
-        ]
-        let videoWriter = AVAssetWriterInput(mediaType: .video, outputSettings: videoSettings)
-        videoWriter.expectsMediaDataInRealTime = false
-        let adaptor = AVAssetWriterInputPixelBufferAdaptor(assetWriterInput: videoWriter, sourcePixelBufferAttributes: [
-            kCVPixelBufferPixelFormatTypeKey as String: kCVPixelFormatType_32BGRA,
-            kCVPixelBufferWidthKey as String: width,
-            kCVPixelBufferHeightKey as String: height,
-            kCVPixelBufferIOSurfacePropertiesKey as String: [:] as [String: Any]
-        ])
-        guard writer.canAdd(videoWriter) else { return nil }
-        writer.add(videoWriter)
-        guard reader.startReading(), writer.startWriting() else {
-            try? FileManager.default.removeItem(at: outputURL)
-            return nil
+        let composition = AVMutableVideoComposition()
+        composition.renderSize = canvas
+        let fps = videoTrack.nominalFrameRate
+        let scale: Int32 = fps > 1 ? Int32(fps.rounded()) : 30
+        composition.frameDuration = CMTime(value: 1, timescale: max(scale, 1))
+        let instruction = AVMutableVideoCompositionInstruction()
+        instruction.timeRange = CMTimeRange(start: .zero, duration: asset.duration)
+        let layerInstruction = AVMutableVideoCompositionLayerInstruction(assetTrack: videoTrack)
+        layerInstruction.setTransform(upright, at: .zero)
+        instruction.layerInstructions = [layerInstruction]
+        composition.instructions = [instruction]
+
+        let parent = CALayer()
+        let videoLayer = CALayer()
+        let bounds = CGRect(origin: .zero, size: canvas)
+        parent.frame = bounds
+        videoLayer.frame = bounds
+        parent.isGeometryFlipped = true
+        parent.addSublayer(videoLayer)
+        addBoards(samples, duration: duration, canvas: canvas, parent: parent)
+        composition.animationTool = AVVideoCompositionCoreAnimationTool(postProcessingAsVideoLayer: videoLayer, in: parent)
+
+        let outputURL = FileManager.default.temporaryDirectory.appendingPathComponent("7b-score-burn-\(UUID().uuidString).mov")
+        guard let session = AVAssetExportSession(asset: asset, presetName: AVAssetExportPresetHighestQuality) else { return false }
+        session.outputURL = outputURL
+        session.outputFileType = .mov
+        session.videoComposition = composition
+        session.shouldOptimizeForNetworkUse = false
+        activeExport = session
+        let timer = Timer(timeInterval: 0.4, repeats: true) { _ in
+            progress(Double(session.progress))
         }
-
-        let context = CIContext(options: nil)
-        let renderSize = CGSize(width: width, height: height)
-        var started = false
-        var origin = CMTime.zero
-        var frames = 0
-        while let sample = videoReader.copyNextSampleBuffer() {
-            guard let sourceBuffer = CMSampleBufferGetImageBuffer(sample) else { continue }
-            let pts = CMSampleBufferGetPresentationTimeStamp(sample)
-            if !started {
-                origin = pts
-                writer.startSession(atSourceTime: pts)
-                started = true
-            }
-            let seconds = max(0, CMTimeGetSeconds(CMTimeSubtract(pts, origin)))
-            guard let rendered = render(sourceBuffer, transform: videoTrack.preferredTransform, size: renderSize, seconds: seconds, samples: samples, context: context, pool: adaptor.pixelBufferPool) else { continue }
-            while !videoWriter.isReadyForMoreMediaData { usleep(2_000) }
-            if !adaptor.append(rendered, withPresentationTime: pts) { break }
-            frames += 1
-        }
-        videoWriter.markAsFinished()
-
-        if let audioTrack, let audioWriter, let audioReader = try? AVAssetReader(asset: asset) {
-            let output = AVAssetReaderTrackOutput(track: audioTrack, outputSettings: nil)
-            output.alwaysCopiesSampleData = false
-            if audioReader.canAdd(output) {
-                audioReader.add(output)
-                if audioReader.startReading() {
-                    while let sample = output.copyNextSampleBuffer() {
-                        while !audioWriter.isReadyForMoreMediaData { usleep(2_000) }
-                        if !audioWriter.append(sample) { break }
-                    }
+        RunLoop.main.add(timer, forMode: .common)
+        session.exportAsynchronously {
+            DispatchQueue.main.async {
+                timer.invalidate()
+                activeExport = nil
+                progress(1)
+                if session.status == .completed {
+                    finish(outputURL)
+                } else {
+                    try? FileManager.default.removeItem(at: outputURL)
+                    finish(nil)
                 }
             }
-            audioWriter.markAsFinished()
         }
-
-        if !started || frames == 0 || writer.status == .failed {
-            reader.cancelReading()
-            writer.cancelWriting()
-            try? FileManager.default.removeItem(at: outputURL)
-            return nil
-        }
-        let gate = DispatchSemaphore(value: 0)
-        writer.finishWriting { gate.signal() }
-        gate.wait()
-        guard writer.status == .completed else {
-            try? FileManager.default.removeItem(at: outputURL)
-            return nil
-        }
-        return outputURL
+        return true
     }
 
-    private static func render(_ source: CVPixelBuffer, transform: CGAffineTransform, size: CGSize, seconds: TimeInterval, samples: [ScoreSample], context: CIContext, pool: CVPixelBufferPool?) -> CVPixelBuffer? {
-        guard let pool else { return nil }
-        var buffer: CVPixelBuffer?
-        guard CVPixelBufferPoolCreatePixelBuffer(nil, pool, &buffer) == kCVReturnSuccess, let buffer else { return nil }
-        var image = CIImage(cvPixelBuffer: source).transformed(by: transform)
-        image = image.transformed(by: CGAffineTransform(translationX: -image.extent.origin.x, y: -image.extent.origin.y))
-        if let sample = active(samples, at: seconds), let board = boardImage(sample, canvas: size) {
-            image = board.composited(over: image)
+    private static func addBoards(_ samples: [ScoreSample], duration: TimeInterval, canvas: CGSize, parent: CALayer) {
+        let frame = boardFrame(canvas)
+        for span in spans(samples, duration: duration) {
+            guard let image = boardImage(span.sample, size: frame.size).cgImage else { continue }
+            let layer = CALayer()
+            layer.contents = image
+            layer.contentsScale = 1
+            layer.frame = frame
+            layer.opacity = 0
+            if span.start <= 0.05, span.end >= duration - 0.05 {
+                layer.opacity = 1
+            } else if let animation = opacityAnimation(span, duration: duration) {
+                layer.add(animation, forKey: "show")
+            } else {
+                layer.opacity = 1
+            }
+            parent.addSublayer(layer)
         }
-        context.render(image, to: buffer, bounds: CGRect(origin: .zero, size: size), colorSpace: CGColorSpaceCreateDeviceRGB())
-        return buffer
     }
 
-    private static func active(_ samples: [ScoreSample], at seconds: TimeInterval) -> ScoreSample? {
-        var chosen: ScoreSample?
-        for sample in samples where sample.seconds <= seconds + 0.05 {
-            chosen = sample
+    private static func opacityAnimation(_ span: Span, duration: TimeInterval) -> CAKeyframeAnimation? {
+        let animation = CAKeyframeAnimation(keyPath: "opacity")
+        animation.beginTime = AVCoreAnimationBeginTimeAtZero
+        animation.duration = duration
+        animation.calculationMode = .discrete
+        animation.isRemovedOnCompletion = false
+        animation.fillMode = .both
+        var times: [NSNumber] = []
+        var values: [NSNumber] = []
+        func add(_ time: TimeInterval, _ value: Int) {
+            let unit = min(1, max(0, time / duration))
+            if let last = times.last?.doubleValue, unit <= last + 0.0005 { return }
+            times.append(NSNumber(value: unit))
+            values.append(NSNumber(value: value))
         }
-        return chosen ?? samples.first
+        add(0, span.start <= 0.05 ? 1 : 0)
+        add(span.start, 1)
+        if span.end < duration - 0.05 { add(span.end, 0) }
+        add(duration, span.end >= duration - 0.05 ? 1 : 0)
+        guard values.count >= 2 else { return nil }
+        animation.keyTimes = times
+        animation.values = values
+        return animation
     }
 
-    private static func boardImage(_ sample: ScoreSample, canvas: CGSize) -> CIImage? {
-        let boardWidth = min(canvas.width * 0.46, 980)
-        let rowHeight = boardWidth * 46 / 320
-        let size = CGSize(width: boardWidth, height: rowHeight * 2)
+    private struct Span {
+        var sample: ScoreSample
+        var start: TimeInterval
+        var end: TimeInterval
+    }
+
+    private static func spans(_ samples: [ScoreSample], duration: TimeInterval) -> [Span] {
+        let ordered = samples.sorted { $0.seconds < $1.seconds }
+        guard !ordered.isEmpty else { return [] }
+        var result: [Span] = []
+        for index in ordered.indices {
+            let start = max(0, min(duration, ordered[index].seconds))
+            let end = index + 1 < ordered.count ? max(start, min(duration, ordered[index + 1].seconds)) : duration
+            if end - start < 0.01 { continue }
+            result.append(Span(sample: ordered[index], start: start, end: end))
+        }
+        return result
+    }
+
+    private static func boardFrame(_ canvas: CGSize) -> CGRect {
+        var boardHeight = canvas.height * 0.24
+        var boardWidth = boardHeight * 320 / 92
+        let maxWidth = canvas.width * 0.62
+        if boardWidth > maxWidth {
+            boardWidth = maxWidth
+            boardHeight = boardWidth * 92 / 320
+        }
+        let margin = min(canvas.width, canvas.height) * 0.03
+        return CGRect(x: margin, y: margin, width: boardWidth, height: boardHeight)
+    }
+
+    private static func boardImage(_ sample: ScoreSample, size: CGSize) -> UIImage {
         let format = UIGraphicsImageRendererFormat()
         format.scale = 1
-        format.opaque = false
+        format.opaque = true
         let renderer = UIGraphicsImageRenderer(size: size, format: format)
-        let image = renderer.image { _ in
+        return renderer.image { _ in
+            let rowHeight = size.height / 2
             drawRow(name: sample.teamA, score: sample.scoreA, rect: CGRect(x: 0, y: 0, width: size.width, height: rowHeight), start: UIColor(red: 0, green: 0.341, blue: 0.851, alpha: 1), end: UIColor(red: 0, green: 0.663, blue: 0.780, alpha: 1), accent: UIColor(red: 0.404, green: 0.910, blue: 0.976, alpha: 1))
             drawRow(name: sample.teamB, score: sample.scoreB, rect: CGRect(x: 0, y: rowHeight, width: size.width, height: rowHeight), start: UIColor(red: 0.851, green: 0.118, blue: 0.271, alpha: 1), end: UIColor(red: 1, green: 0.478, blue: 0, alpha: 1), accent: UIColor(red: 1, green: 0.820, blue: 0.400, alpha: 1))
         }
-        guard let cg = image.cgImage else { return nil }
-        let margin = canvas.width * 0.03
-        var overlay = CIImage(cgImage: cg)
-        let y = canvas.height - overlay.extent.height - margin
-        overlay = overlay.transformed(by: CGAffineTransform(translationX: margin - overlay.extent.origin.x, y: y - overlay.extent.origin.y))
-        return overlay
     }
 
     private static func drawRow(name: String, score: Int, rect: CGRect, start: UIColor, end: UIColor, accent: UIColor) {
+        let scale = rect.width / 320
         let colors = [start.cgColor, end.cgColor] as CFArray
-        let space = CGColorSpaceCreateDeviceRGB()
-        if let gradient = CGGradient(colorsSpace: space, colors: colors, locations: [0, 1]) {
+        if let gradient = CGGradient(colorsSpace: CGColorSpaceCreateDeviceRGB(), colors: colors, locations: [0, 1]) {
             UIGraphicsGetCurrentContext()?.drawLinearGradient(gradient, start: CGPoint(x: rect.minX, y: rect.midY), end: CGPoint(x: rect.maxX, y: rect.midY), options: [])
         }
         accent.setFill()
-        UIBezierPath(rect: CGRect(x: rect.minX, y: rect.minY, width: 8, height: rect.height)).fill()
-        let box = CGRect(x: rect.maxX - 64, y: rect.minY, width: 64, height: rect.height)
+        UIBezierPath(rect: CGRect(x: rect.minX, y: rect.minY, width: 8 * scale, height: rect.height)).fill()
+        let boxWidth = 64 * scale
+        let box = CGRect(x: rect.maxX - boxWidth, y: rect.minY, width: boxWidth, height: rect.height)
         UIColor(red: 0.969, green: 0.973, blue: 0.980, alpha: 1).setFill()
         UIBezierPath(rect: box).fill()
-        let nameFont = UIFont.boldSystemFont(ofSize: 18)
+        let nameFont = UIFont.boldSystemFont(ofSize: 18 * scale)
         let nameText = name as NSString
         let nameSize = nameText.size(withAttributes: [.font: nameFont])
-        let nameRect = CGRect(x: rect.minX + 18, y: rect.midY - nameSize.height / 2, width: max(0, rect.width - 90), height: nameSize.height)
-        nameText.draw(in: nameRect, withAttributes: [
+        nameText.draw(in: CGRect(x: rect.minX + 18 * scale, y: rect.midY - nameSize.height / 2, width: max(0, rect.width - 90 * scale), height: nameSize.height), withAttributes: [
             .font: nameFont,
             .foregroundColor: UIColor.white
         ])
         let scoreText = String(score) as NSString
         let scoreStyle: [NSAttributedString.Key: Any] = [
-            .font: UIFont.boldSystemFont(ofSize: 28),
+            .font: UIFont.boldSystemFont(ofSize: 28 * scale),
             .foregroundColor: UIColor(red: 0.063, green: 0.075, blue: 0.102, alpha: 1)
         ]
         let scoreSize = scoreText.size(withAttributes: scoreStyle)
-        let scoreRect = CGRect(x: box.midX - scoreSize.width / 2, y: box.midY - scoreSize.height / 2, width: scoreSize.width, height: scoreSize.height)
-        scoreText.draw(in: scoreRect, withAttributes: scoreStyle)
+        scoreText.draw(in: CGRect(x: box.midX - scoreSize.width / 2, y: box.midY - scoreSize.height / 2, width: scoreSize.width, height: scoreSize.height), withAttributes: scoreStyle)
     }
 
-    private static func even(_ value: CGFloat) -> Int {
+    private static func even(_ value: CGFloat) -> CGFloat {
         let number = max(2, Int(value.rounded()))
-        return number % 2 == 0 ? number : number - 1
+        let even = number % 2 == 0 ? number : number - 1
+        return CGFloat(even)
     }
 }

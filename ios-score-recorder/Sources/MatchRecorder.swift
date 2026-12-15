@@ -214,13 +214,34 @@ final class MatchRecorder: NSObject, ObservableObject, AVCaptureFileOutputRecord
     }
 
     private func persist(_ url: URL) {
-        let samples = exportSamples()
-        DispatchQueue.global(qos: .userInitiated).async { [weak self] in
-            let burned = ScoreBurner.export(source: url, samples: samples)
-            let file = burned ?? url
-            if burned != nil { try? FileManager.default.removeItem(at: url) }
-            self?.queue.async { self?.pendingURL = file }
-            DispatchQueue.main.async { self?.savePhoto(file) }
+        let task = UIApplication.shared.beginBackgroundTask(withName: "7b-save") {}
+        let endTask = {
+            if task != .invalid { UIApplication.shared.endBackgroundTask(task) }
+        }
+        queue.async { [weak self] in
+            guard let self else {
+                DispatchQueue.main.async(execute: endTask)
+                return
+            }
+            if self.session.isRunning { self.session.stopRunning() }
+            let samples = self.exportSamples()
+            DispatchQueue.global(qos: .userInitiated).async { [weak self] in
+                let burned = ScoreBurner.export(source: url, samples: samples) { fraction in
+                    let percent = Int((fraction * 100).rounded())
+                    DispatchQueue.main.async { self?.status = "寫入比分 \(percent)%" }
+                }
+                let file = burned ?? url
+                if burned != nil { try? FileManager.default.removeItem(at: url) }
+                self?.queue.async { self?.pendingURL = file }
+                DispatchQueue.main.async {
+                    guard let self else {
+                        endTask()
+                        return
+                    }
+                    self.status = "保存中…"
+                    self.savePhoto(file, done: endTask)
+                }
+            }
         }
     }
 
@@ -243,9 +264,9 @@ final class MatchRecorder: NSObject, ObservableObject, AVCaptureFileOutputRecord
         return samples
     }
 
-    private func savePhoto(_ url: URL) {
+    private func savePhoto(_ url: URL, done: @escaping () -> Void) {
         PHPhotoLibrary.requestAuthorization(for: .addOnly) { [weak self] allowed in
-            guard let self else { return }
+            guard let self else { done(); return }
             guard allowed == .authorized || allowed == .limited else {
                 self.queue.async { [weak self] in
                     self?.intent = .none
@@ -256,12 +277,13 @@ final class MatchRecorder: NSObject, ObservableObject, AVCaptureFileOutputRecord
                     self.status = "尚未保存"
                     self.present("需要允許加入照片的權限。")
                 }
+                done()
                 return
             }
             PHPhotoLibrary.shared().performChanges({
                 PHAssetChangeRequest.creationRequestForAssetFromVideo(atFileURL: url)
             }) { [weak self] success, _ in
-                guard let self else { return }
+                guard let self else { done(); return }
                 if success {
                     self.queue.async { [weak self] in self?.pendingURL = nil }
                     try? FileManager.default.removeItem(at: url)
@@ -275,6 +297,7 @@ final class MatchRecorder: NSObject, ObservableObject, AVCaptureFileOutputRecord
                         self.present("影片保存失敗")
                     }
                 }
+                done()
             }
         }
     }
