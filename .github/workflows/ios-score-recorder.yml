@@ -26,18 +26,6 @@ jobs:
         working-directory: ios-score-recorder
         run: |
           set -euo pipefail
-          LIBDIR="$(xcode-select -p)/Toolchains/XcodeDefault.xctoolchain/usr/lib/swift/iphoneos"
-          test -f "$LIBDIR/libswiftCompatibilityConcurrency.a"
-          EXTRA=""
-          for lib in \
-            "$LIBDIR/libswiftCompatibilityConcurrency.a" \
-            "$LIBDIR/libswiftCompatibility56.a" \
-            "$LIBDIR/libswiftCompatibilityDynamicReplacements.a" \
-            "$LIBDIR/libswiftCompatibilityPacks.a"
-          do
-            EXTRA="$EXTRA -Wl,-force_load,$lib"
-          done
-          echo "Force-loading:$EXTRA"
           xcodebuild -project SevenBScoreRecorder.xcodeproj \
             -scheme SevenBScoreRecorder \
             -configuration Release \
@@ -46,18 +34,20 @@ jobs:
             archive \
             CODE_SIGNING_ALLOWED=NO \
             CODE_SIGNING_REQUIRED=NO \
-            CODE_SIGN_IDENTITY="" \
-            "OTHER_LDFLAGS=\$(inherited)$EXTRA"
+            CODE_SIGN_IDENTITY=""
 
       - name: Package IPA
         working-directory: ios-score-recorder
         run: |
           set -euo pipefail
-          APP=$(find build/SevenBScoreRecorder.xcarchive/Products/Applications -maxdepth 1 -name "*.app" | head -n 1)
+          APP=$(find build/SevenBScoreRecorder.xcarchive/Products/Applications -maxdepth 1 -name "*.app" -print -quit)
           test -n "$APP"
           BIN="$APP/$(basename "$APP" .app)"
-          nm -g "$BIN" | grep swift_task_enterThreadLocalContext
-          nm -g "$BIN" | grep swift_task_enterThreadLocalContext | grep -qv ' U '
+          if nm -g "$BIN" | grep swift_task_enterThreadLocalContext | grep -q ' U '; then
+            echo "The app still imports a Swift function missing on iOS 15.8."
+            nm -g "$BIN" | grep swift_task_enterThreadLocalContext
+            exit 1
+          fi
           rm -rf Payload
           mkdir Payload
           cp -R "$APP" Payload/
@@ -68,6 +58,7 @@ jobs:
           name: SevenBScoreRecorder-ipa
           path: ios-score-recorder/SevenBScoreRecorder.ipa
           retention-days: 30
+
 
 
 

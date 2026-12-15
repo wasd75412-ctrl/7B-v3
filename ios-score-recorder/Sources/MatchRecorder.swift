@@ -16,11 +16,14 @@ final class MatchRecorder: NSObject, ObservableObject, AVCaptureFileOutputRecord
     private var pendingURL: URL?
     private var configured = false
 
-    func start() async {
-        let camera = await AVCaptureDevice.requestAccess(for: .video)
-        guard camera else { present("需要允許相機權限。"); return }
-        _ = await AVCaptureDevice.requestAccess(for: .audio)
-        queue.async { [weak self] in self?.configureAndStart() }
+    func start() {
+        AVCaptureDevice.requestAccess(for: .video) { [weak self] camera in
+            guard let self else { return }
+            guard camera else { self.present("需要允許相機權限。"); return }
+            AVCaptureDevice.requestAccess(for: .audio) { [weak self] _ in
+                self?.queue.async { self?.configureAndStart() }
+            }
+        }
     }
 
     func stopSaving() {
@@ -133,34 +136,35 @@ final class MatchRecorder: NSObject, ObservableObject, AVCaptureFileOutputRecord
     }
 
     private func persist(_ url: URL) {
-        Task { [weak self] in
+        PHPhotoLibrary.requestAuthorization(for: .addOnly) { [weak self] allowed in
             guard let self else { return }
-            let allowed = await PHPhotoLibrary.requestAuthorization(for: .addOnly)
             guard allowed == .authorized || allowed == .limited else {
                 self.queue.async { [weak self] in
                     self?.intent = .none
                     self?.pendingURL = url
                 }
-                await MainActor.run {
+                DispatchQueue.main.async {
                     self.busy = false
                     self.status = "尚未保存"
                     self.present("需要允許加入照片的權限。")
                 }
                 return
             }
-            do {
-                try await PHPhotoLibrary.shared().performChanges {
-                    PHAssetChangeRequest.creationRequestForAssetFromVideo(atFileURL: url)
-                }
-                self.queue.async { [weak self] in self?.pendingURL = nil }
-                try? FileManager.default.removeItem(at: url)
-                await MainActor.run { self.finished = true }
-            } catch {
-                self.queue.async { [weak self] in self?.intent = .none }
-                await MainActor.run {
-                    self.busy = false
-                    self.status = "尚未保存"
-                    self.present("影片保存失敗")
+            PHPhotoLibrary.shared().performChanges({
+                PHAssetChangeRequest.creationRequestForAssetFromVideo(atFileURL: url)
+            }) { [weak self] success, _ in
+                guard let self else { return }
+                if success {
+                    self.queue.async { [weak self] in self?.pendingURL = nil }
+                    try? FileManager.default.removeItem(at: url)
+                    DispatchQueue.main.async { self.finished = true }
+                } else {
+                    self.queue.async { [weak self] in self?.intent = .none }
+                    DispatchQueue.main.async {
+                        self.busy = false
+                        self.status = "尚未保存"
+                        self.present("影片保存失敗")
+                    }
                 }
             }
         }

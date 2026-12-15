@@ -127,10 +127,10 @@ struct RecorderScreen: View {
             }
             .padding(16)
         }
-        .task {
+        .onAppear {
             UIApplication.shared.isIdleTimerDisabled = true
             scores.start()
-            await recorder.start()
+            recorder.start()
         }
         .onDisappear {
             UIApplication.shared.isIdleTimerDisabled = false
@@ -149,3 +149,4 @@ struct RecorderScreen: View {
         }
     }
 }
+
