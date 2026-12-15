@@ -8,11 +8,13 @@
 <key>NSPhotoLibraryAddUsageDescription</key><string>用於保存比賽影片。</string>
 <key>UISupportedInterfaceOrientations</key>
 <array>
+<string>UIInterfaceOrientationPortrait</string>
 <string>UIInterfaceOrientationLandscapeLeft</string>
 <string>UIInterfaceOrientationLandscapeRight</string>
 </array>
 <key>UISupportedInterfaceOrientations~ipad</key>
 <array>
+<string>UIInterfaceOrientationPortrait</string>
 <string>UIInterfaceOrientationLandscapeLeft</string>
 <string>UIInterfaceOrientationLandscapeRight</string>
 </array>
