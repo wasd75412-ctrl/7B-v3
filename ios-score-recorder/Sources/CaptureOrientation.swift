@@ -2,18 +2,38 @@ import AVFoundation
 import UIKit
 
 enum CaptureOrientation {
-    private static var cached = UIInterfaceOrientation.portrait
+    private static var cached = UIInterfaceOrientation.landscapeRight
 
-    // Read on the main thread before the capture queue starts.
-    static func capture() {
-        cached = UIApplication.shared.connectedScenes
-            .compactMap { $0 as? UIWindowScene }
-            .first(where: { $0.activationState == .foregroundActive })?
-            .interfaceOrientation ?? .portrait
+    // Physical orientation wins. A sideways hold must record a landscape camera.
+    @discardableResult
+    static func capture(window: UIWindow?) -> UIInterfaceOrientation {
+        UIDevice.current.beginGeneratingDeviceOrientationNotifications()
+        switch UIDevice.current.orientation {
+        case .landscapeLeft:
+            cached = .landscapeRight
+        case .landscapeRight:
+            cached = .landscapeLeft
+        case .portrait:
+            cached = .portrait
+        case .portraitUpsideDown:
+            cached = .portraitUpsideDown
+        default:
+            let interface = window?.windowScene?.interfaceOrientation
+                ?? UIApplication.shared.connectedScenes
+                    .compactMap { $0 as? UIWindowScene }
+                    .first?.interfaceOrientation
+            if let interface, interface != .unknown {
+                cached = interface
+            } else {
+                cached = .landscapeRight
+            }
+        }
+        return cached
     }
 
-    static func apply(_ connection: AVCaptureConnection) {
-        let interface = cached
+
+    static func apply(_ connection: AVCaptureConnection, interface explicit: UIInterfaceOrientation? = nil) {
+        let interface = explicit ?? cached
         if #available(iOS 17.0, *) {
             let angle = rotationAngle(for: interface)
             if connection.isVideoRotationAngleSupported(angle) {

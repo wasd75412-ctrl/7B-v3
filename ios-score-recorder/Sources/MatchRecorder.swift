@@ -1,6 +1,7 @@
 import AVFoundation
 import Combine
 import Photos
+import UIKit
 
 final class MatchRecorder: NSObject, ObservableObject, AVCaptureFileOutputRecordingDelegate {
     let session = AVCaptureSession()
@@ -18,9 +19,13 @@ final class MatchRecorder: NSObject, ObservableObject, AVCaptureFileOutputRecord
     private var configured = false
     private var recordAttempts = 0
     private var recordingQueued = false
+    private var startedAt: Date?
+    private var movieOrientation = UIInterfaceOrientation.landscapeRight
+    private var marks: [(date: Date, board: Scoreboard)] = []
+    var orientationWindow: () -> UIWindow? = { nil }
 
     func start() {
-        CaptureOrientation.capture()
+        CaptureOrientation.capture(window: orientationWindow())
         AVCaptureDevice.requestAccess(for: .video) { [weak self] camera in
             guard let self else { return }
             guard camera else { self.present("需要允許相機權限。"); return }
@@ -102,8 +107,23 @@ final class MatchRecorder: NSObject, ObservableObject, AVCaptureFileOutputRecord
             guard let self, !recordingQueued else { return }
             recordingQueued = true
             queue.asyncAfter(deadline: .now() + 0.35) { [weak self] in
-                self?.beginRecordingBody()
+                DispatchQueue.main.async {
+                    guard let self else { return }
+                    let orientation = CaptureOrientation.capture(window: self.orientationWindow())
+                    self.queue.async {
+                        self.movieOrientation = orientation
+                        self.beginRecordingBody()
+                    }
+                }
             }
+        }
+    }
+
+    func note(_ board: Scoreboard) {
+        queue.async { [weak self] in
+            guard let self else { return }
+            if self.marks.last?.board == board { return }
+            self.marks.append((Date(), board))
         }
     }
 
@@ -114,7 +134,7 @@ final class MatchRecorder: NSObject, ObservableObject, AVCaptureFileOutputRecord
         let url = FileManager.default.temporaryDirectory.appendingPathComponent("7b-score-\(UUID().uuidString).mov")
         if let connection = output.connection(with: .video) {
             connection.isEnabled = true
-            CaptureOrientation.apply(connection)
+            CaptureOrientation.apply(connection, interface: movieOrientation)
         }
         output.startRecording(to: url, recordingDelegate: self)
     }
@@ -136,6 +156,9 @@ final class MatchRecorder: NSObject, ObservableObject, AVCaptureFileOutputRecord
     }
 
     func fileOutput(_ output: AVCaptureFileOutput, didStartRecordingTo fileURL: URL, from connections: [AVCaptureConnection]) {
+        queue.async { [weak self] in
+            if self?.startedAt == nil { self?.startedAt = Date() }
+        }
         DispatchQueue.main.async { [weak self] in
             guard let self, !self.busy else { return }
             self.status = "● 錄影中"
@@ -191,6 +214,36 @@ final class MatchRecorder: NSObject, ObservableObject, AVCaptureFileOutputRecord
     }
 
     private func persist(_ url: URL) {
+        let samples = exportSamples()
+        DispatchQueue.global(qos: .userInitiated).async { [weak self] in
+            let burned = ScoreBurner.export(source: url, samples: samples)
+            let file = burned ?? url
+            if burned != nil { try? FileManager.default.removeItem(at: url) }
+            self?.queue.async { self?.pendingURL = file }
+            DispatchQueue.main.async { self?.savePhoto(file) }
+        }
+    }
+
+    private func exportSamples() -> [ScoreSample] {
+        let start = startedAt ?? marks.first?.date ?? Date()
+        var samples = marks.map { mark in
+            ScoreSample(
+                seconds: max(0, mark.date.timeIntervalSince(start)),
+                teamA: mark.board.teamA,
+                scoreA: mark.board.scoreA,
+                teamB: mark.board.teamB,
+                scoreB: mark.board.scoreB
+            )
+        }
+        if let first = samples.first, first.seconds > 0 {
+            var opening = first
+            opening.seconds = 0
+            samples.insert(opening, at: 0)
+        }
+        return samples
+    }
+
+    private func savePhoto(_ url: URL) {
         PHPhotoLibrary.requestAuthorization(for: .addOnly) { [weak self] allowed in
             guard let self else { return }
             guard allowed == .authorized || allowed == .limited else {
