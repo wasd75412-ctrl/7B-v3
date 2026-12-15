@@ -9,6 +9,7 @@ final class MatchRecorder: NSObject, ObservableObject, AVCaptureFileOutputRecord
     @Published var showAlert = false
     @Published var busy = false
     @Published var finished = false
+    @Published var previewReady = false
 
     private let output = AVCaptureMovieFileOutput()
     private let queue = DispatchQueue(label: "tw.club7b.score-recorder")
@@ -87,6 +88,7 @@ final class MatchRecorder: NSObject, ObservableObject, AVCaptureFileOutputRecord
             if let connection = self.output.connection(with: .video) { CaptureOrientation.apply(connection) }
         }
         output.startRecording(to: url, recordingDelegate: self)
+        DispatchQueue.main.async { self.previewReady = true }
     }
 
     private func installCamera() -> Bool {
