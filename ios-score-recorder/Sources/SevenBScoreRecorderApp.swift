@@ -17,6 +17,9 @@ struct RootView: View {
                 RecorderHost(roomId: roomId) { recording = false }
             } else {
                 VStack(spacing: 16) {
+                    Text("1.4")
+                        .font(.title.bold())
+                        .foregroundColor(.white)
                     RoomCodeField(text: $draft, onSubmit: start)
                     Button("開始", action: start)
                         .buttonStyle(.borderedProminent)
