@@ -106,7 +106,9 @@ enum ScoreBurner {
             let layer = CALayer()
             layer.contents = image
             layer.contentsScale = 1
-            layer.frame = frame
+            layer.anchorPoint = CGPoint(x: 0, y: 0)
+            layer.bounds = CGRect(origin: .zero, size: frame.size)
+            layer.position = CGPoint(x: frame.minX, y: frame.minY)
             layer.opacity = 0
             if span.start <= 0.05, span.end >= duration - 0.05 {
                 layer.opacity = 1
@@ -165,7 +167,7 @@ enum ScoreBurner {
 
     private static func boardFrame(_ canvas: CGSize) -> CGRect {
         let marginX = canvas.width * 0.03
-        let marginY = canvas.height * 0.03
+        let marginY = canvas.height * 0.04
         var boardWidth = min(canvas.width * 0.32, canvas.width - marginX * 2)
         var boardHeight = boardWidth * 92 / 320
         let maxHeight = min(canvas.height * 0.16, canvas.height - marginY * 2)
