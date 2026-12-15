@@ -100,15 +100,15 @@ enum ScoreBurner {
     }
 
     private static func addBoards(_ samples: [ScoreSample], duration: TimeInterval, canvas: CGSize, parent: CALayer) {
-        let frame = boardFrame(canvas)
         for span in spans(samples, duration: duration) {
-            guard let image = boardImage(span.sample, size: frame.size).cgImage else { continue }
+            guard let image = canvasImage(span.sample, canvas: canvas).cgImage else { continue }
             let layer = CALayer()
             layer.contents = image
             layer.contentsScale = 1
-            layer.anchorPoint = CGPoint(x: 0, y: 0)
-            layer.bounds = CGRect(origin: .zero, size: frame.size)
-            layer.position = CGPoint(x: frame.minX, y: frame.minY)
+            layer.contentsGravity = .resize
+            layer.anchorPoint = CGPoint(x: 0.5, y: 0.5)
+            layer.bounds = CGRect(origin: .zero, size: canvas)
+            layer.position = CGPoint(x: canvas.width / 2, y: canvas.height / 2)
             layer.opacity = 0
             if span.start <= 0.05, span.end >= duration - 0.05 {
                 layer.opacity = 1
@@ -176,6 +176,19 @@ enum ScoreBurner {
             boardWidth = boardHeight * 320 / 92
         }
         return CGRect(x: marginX, y: marginY, width: boardWidth, height: boardHeight)
+    }
+
+    private static func canvasImage(_ sample: ScoreSample, canvas: CGSize) -> UIImage {
+        let board = boardFrame(canvas)
+        let format = UIGraphicsImageRendererFormat()
+        format.scale = 1
+        format.opaque = false
+        let renderer = UIGraphicsImageRenderer(size: canvas, format: format)
+        return renderer.image { _ in
+            let rowHeight = board.height / 2
+            drawRow(name: sample.teamA, score: sample.scoreA, rect: CGRect(x: board.minX, y: board.minY, width: board.width, height: rowHeight), start: UIColor(red: 0, green: 0.341, blue: 0.851, alpha: 1), end: UIColor(red: 0, green: 0.663, blue: 0.780, alpha: 1), accent: UIColor(red: 0.404, green: 0.910, blue: 0.976, alpha: 1))
+            drawRow(name: sample.teamB, score: sample.scoreB, rect: CGRect(x: board.minX, y: board.minY + rowHeight, width: board.width, height: rowHeight), start: UIColor(red: 0.851, green: 0.118, blue: 0.271, alpha: 1), end: UIColor(red: 1, green: 0.478, blue: 0, alpha: 1), accent: UIColor(red: 1, green: 0.820, blue: 0.400, alpha: 1))
+        }
     }
 
     private static func boardImage(_ sample: ScoreSample, size: CGSize) -> UIImage {
