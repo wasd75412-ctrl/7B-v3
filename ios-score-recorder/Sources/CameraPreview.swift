@@ -3,15 +3,16 @@ import SwiftUI
 
 struct CameraPreview: UIViewRepresentable {
     let session: AVCaptureSession
+    let active: Bool
 
     func makeUIView(context: Context) -> PreviewUIView {
-        let view = PreviewUIView()
-        view.layerView.session = session
-        return view
+        PreviewUIView()
     }
 
     func updateUIView(_ uiView: PreviewUIView, context: Context) {
-        uiView.layerView.session = session
+        uiView.canOrient = active
+        guard active else { return }
+        if uiView.layerView.session !== session { uiView.layerView.session = session }
         uiView.applyOrientation()
     }
 }
@@ -19,6 +20,7 @@ struct CameraPreview: UIViewRepresentable {
 final class PreviewUIView: UIView {
     override class var layerClass: AnyClass { AVCaptureVideoPreviewLayer.self }
     var layerView: AVCaptureVideoPreviewLayer { layer as! AVCaptureVideoPreviewLayer }
+    var canOrient = false
 
     override init(frame: CGRect) {
         super.init(frame: frame)
@@ -33,7 +35,7 @@ final class PreviewUIView: UIView {
     }
 
     func applyOrientation() {
-        guard let connection = layerView.connection else { return }
+        guard canOrient, layerView.session?.isRunning == true, let connection = layerView.connection else { return }
         CaptureOrientation.apply(connection)
     }
 }

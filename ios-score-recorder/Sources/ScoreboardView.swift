@@ -23,18 +23,18 @@ struct ScoreboardView: View {
             accent.frame(width: 8)
             Text(name)
                 .font(.system(size: 18, weight: .bold))
-                .foregroundStyle(.white)
+                .foregroundColor(.white)
                 .lineLimit(1)
                 .padding(.horizontal, 10)
                 .frame(maxWidth: .infinity, alignment: .leading)
             Text("\(score)")
                 .font(.system(size: 28, weight: .bold))
                 .monospacedDigit()
-                .foregroundStyle(Color(red: 0.063, green: 0.075, blue: 0.102))
+                .foregroundColor(Color(red: 0.063, green: 0.075, blue: 0.102))
                 .frame(width: 64, height: 46)
                 .background(Color(red: 0.969, green: 0.973, blue: 0.980))
         }
         .frame(height: 46)
-        .background(LinearGradient(colors: [start, end], startPoint: .leading, endPoint: .trailing))
+        .background(LinearGradient(gradient: Gradient(colors: [start, end]), startPoint: .leading, endPoint: .trailing))
     }
 }

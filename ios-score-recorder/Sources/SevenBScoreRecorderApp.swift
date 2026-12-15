@@ -34,9 +34,10 @@ struct RootView: View {
     private func start() {
         let code = draft.trimmingCharacters(in: .whitespacesAndNewlines).uppercased()
         guard !code.isEmpty else { return }
+        UIApplication.shared.sendAction(#selector(UIResponder.resignFirstResponder), to: nil, from: nil, for: nil)
         draft = code
         roomId = code
-        recording = true
+        DispatchQueue.main.async { recording = true }
     }
 }
 
@@ -93,7 +94,7 @@ struct RecorderScreen: View {
 
     var body: some View {
         ZStack {
-            CameraPreview(session: recorder.session).ignoresSafeArea()
+            CameraPreview(session: recorder.session, active: recorder.previewReady).ignoresSafeArea()
             VStack {
                 HStack(alignment: .top) {
                     if let board = scores.board {
@@ -101,10 +102,10 @@ struct RecorderScreen: View {
                     } else {
                         Text(scores.status)
                             .font(.headline)
-                            .foregroundStyle(.white)
+                            .foregroundColor(.white)
                             .padding(.horizontal, 12)
                             .padding(.vertical, 8)
-                            .background(.black.opacity(0.72))
+                            .background(Color.black.opacity(0.72))
                     }
                     Spacer()
                     Button("保存並結束", action: recorder.stopSaving)
@@ -119,10 +120,10 @@ struct RecorderScreen: View {
                     Spacer()
                     Text(recorder.status)
                         .font(.headline)
-                        .foregroundStyle(.white)
+                        .foregroundColor(.white)
                         .padding(.horizontal, 12)
                         .padding(.vertical, 8)
-                        .background(.black.opacity(0.72))
+                        .background(Color.black.opacity(0.72))
                 }
             }
             .padding(16)
