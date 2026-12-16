@@ -132,6 +132,11 @@ public final class MainActivity extends Activity {
         view.setFocusable(true);
         view.setFocusableInTouchMode(true);
         view.requestFocus();
+        // The focused page can receive the P4 touchpad before the activity on some phones.
+        view.setOnTouchListener((v, event) -> deliverP4Gesture(event));
+        view.setOnGenericMotionListener((v, event) -> deliverP4Gesture(event));
+        view.setOnHoverListener((v, event) -> deliverP4Gesture(event));
+        view.setOnKeyListener((v, keyCode, event) -> handleRemoteKeyEvent(event));
     }
 
     @Override

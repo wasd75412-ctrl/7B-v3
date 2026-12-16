@@ -73,6 +73,12 @@ test('touch events only intercept the P4 remote now that YUNTENG is removed',()=
   const loop=readFileSync(new URL('../android-remote/app/src/main/java/tw/club7b/scoreremote/LoopCameraActivity.java',import.meta.url),'utf8');
   assert.doesNotMatch(controller,/allowsFastOfficialStartPress/);
   assert.match(activity,/dispatchTouchEvent\(MotionEvent event\) \{\s*if \(deliverP4Gesture\(event\)\) return true;\s*return super\.dispatchTouchEvent\(event\);/);
+  assert.match(activity,/setOnTouchListener\(\(v, event\) -> deliverP4Gesture\(event\)\)/);
+  assert.match(activity,/setOnGenericMotionListener\(\(v, event\) -> deliverP4Gesture\(event\)\)/);
+  assert.match(activity,/setOnHoverListener\(\(v, event\) -> deliverP4Gesture\(event\)\)/);
+  assert.match(activity,/setOnKeyListener\(\(v, keyCode, event\) -> handleRemoteKeyEvent\(event\)\)/);
+  const gestures=readFileSync(new URL('../android-remote/app/src/main/java/tw/club7b/scoreremote/P4GestureInterpreter.java',import.meta.url),'utf8');
+  assert.match(gestures,/move && !tracking/);
   assert.match(loop,/dispatchTouchEvent\(MotionEvent event\) \{\s*if \(deliverP4Gesture\(event\)\) return true;\s*return super\.dispatchTouchEvent\(event\);/);
 });
 
