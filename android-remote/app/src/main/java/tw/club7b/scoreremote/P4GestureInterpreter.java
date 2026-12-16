@@ -65,10 +65,12 @@ final class P4GestureInterpreter {
         if (!fromP4 && !tracking) return VolumeKeyInterpreter.Action.NONE;
         float slop = SWIPE_SLOP_DP * Math.max(1f, density);
         int action = event.getActionMasked();
+        // A focused WebView can consume the pointer-down and leave only the moves.
+        boolean move = action == MotionEvent.ACTION_MOVE || action == MotionEvent.ACTION_HOVER_MOVE;
         if (action == MotionEvent.ACTION_DOWN || action == MotionEvent.ACTION_POINTER_DOWN
-                || action == MotionEvent.ACTION_HOVER_ENTER) {
-            begin(event.getX(), event.getY(), action != MotionEvent.ACTION_HOVER_ENTER);
-            return VolumeKeyInterpreter.Action.NONE;
+                || action == MotionEvent.ACTION_HOVER_ENTER || (move && !tracking)) {
+            begin(event.getX(), event.getY(), action != MotionEvent.ACTION_HOVER_ENTER && action != MotionEvent.ACTION_HOVER_MOVE);
+            if (!move) return VolumeKeyInterpreter.Action.NONE;
         }
         if (!tracking) return VolumeKeyInterpreter.Action.NONE;
         if (action == MotionEvent.ACTION_MOVE || action == MotionEvent.ACTION_HOVER_MOVE) {
