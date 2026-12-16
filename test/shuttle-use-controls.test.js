@@ -58,7 +58,9 @@ test('shows one-shuttle controls in scoring and next-match result views plus das
   assert.match(main,/function applyResultShuttleRemaining\(/);
   assert.match(main,/setSessionShuttleUsage\(edit\.tube,next-edit\.otherUsed,edit\.query\.key,edit\.query\.aliases\)/);
   assert.match(main,/setSessionShuttleRemaining\(edit\.tube,next,edit\.query\.key,edit\.query\.aliases\)/);
-  assert.match(main,/if\(document\.activeElement!==usedInput\)\{usedInput\.value=String\(edit\.used\);delete usedInput\.dataset\.shuttleEdited\}/);
+  assert.match(main,/function syncShuttleNumberInput\(input,value\)/);
+  assert.match(main,/if\(shuttleInputRenderLock\|\|!input\?\.isConnected\)return/);
+  assert.match(main,/input\.value===input\.dataset\.shuttleRendered/);
   assert.match(main,/\$\('resultShuttleUsed'\)\?\.addEventListener\('change',applyResultShuttleUsed\)/);
   assert.match(styles,/#resultModal \.result-shuttle\{[^}]*display:flex/);
   assert.match(styles,/#resultModal \.result-shuttle\.is-off\{display:none\}/);
@@ -130,7 +132,7 @@ test('routes remote keys directly without multi-press delay',()=>{
   assert.match(main,/keepNewerShuttleUsage\(remoteTubes,outgoingTubes\)/);
   assert.match(main,/shouldShowNextEventAnnouncement\(event\.date,today\)\|\|sessionCombinedCosts\(event\)\.editable/);
   assert.match(main,/input\.dataset\.shuttleEdited!=='1'/);
-  assert.match(main,/activeShuttleInput\?\.dataset\.shuttleEdited==='1'/);
+  assert.match(main,/activeShuttleInput\?\.dataset\.shuttleEdited==='1'&&activeShuttleInput\.value!==activeShuttleInput\.dataset\.shuttleRendered/);
   assert.match(main,/return shuttleSessionKeys\(event\?\.id\|\|'',event\?\.date\|\|localDateKey\(\)\)/);
   assert.match(main,/if\(resultVisible\)\{\s*if\(action==='undo'\)performScoreRemoteAction\('undo',\{announce:false\}\);\s*else if\(isResultScreenBurstPress\(command\)\)showScoreRemoteIndicator\('本場已結束'[^\n]*\n\s*else if\(isResultScreenNextMatchPress\(command,action\)\)startNextFromRemote\(\);\s*return true;\s*\}/);
 });

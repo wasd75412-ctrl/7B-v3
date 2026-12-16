@@ -644,7 +644,9 @@ function renderNextEventAnnouncement(){
   const claimedId=ownedPlayerId(),sessionPlayers=new Set(sessionPlayedParticipantIds());
   const cards=events.map(e=>{const participantIds=cleanEventParticipantIds(e.participantIds),plannedCount=wholeAmount(e.participantCount),costs=sessionCombinedCosts(e),participantCount=costs.applies?costs.players:plannedCount,perPersonFee=costs.editable&&costs.share?costs.share:(e.sessionFee?.amount||(costs.applies?costs.share:wholeAmount(e.perPersonFee))),{transferBankCode,transferAccount}=cleanTransferDetails(e),participantText=participantCount?`${costs.applies?'實際出賽':'預計參與'} ${formatMoney(participantCount)} 人`:costs.applies?'尚無完成比賽的球員':'預計參與人數待確認',playerNames=participantIds.map(pname).filter(name=>name!=='未知球員'),players=playerNames.length?`<div class="next-event-player-list"><strong>參與球員</strong>${esc(playerNames.join('、'))}</div>`:'',payment=perPersonFee?`<div class="next-event-payment">場租及球費 <strong class="next-event-fee-amount">${formatMoney(perPersonFee)} 元</strong></div>`:'',shuttleEdit=costs.editable&&isHost?sessionShuttleEditState(e):null,shuttleUsage=!costs.showShuttle?'':shuttleEdit?`<label class="next-event-shuttle-usage">🏸 本場使用 <input class="next-event-shuttle-used" type="number" min="${shuttleEdit.min}" max="${shuttleEdit.max}" step="1" inputmode="numeric" data-event-id="${esc(e.id)}" data-session-shuttle-used value="${shuttleEdit.used}"> 顆</label>`:`<div class="next-event-shuttle-usage">🏸 本場使用 ${formatMoney(costs.used)} 顆</div>`,transfer=transferAccount?`<div class="next-event-transfer"><span>${transferBankCode?`<span><strong>銀行代碼</strong>${esc(transferBankCode)}</span>`:''}<span><strong>轉帳帳號</strong>${esc(transferAccount)}</span></span><button class="btn" type="button" data-copy-next-event="${esc(e.id)}">複製帳號</button></div>`:'',actions=isHost?`<div class="next-event-entry-actions"><button class="btn next-event-edit-btn" type="button" data-edit-next-event="${esc(e.id)}">✏️ 編輯</button><button class="btn danger-outline" type="button" data-delete-next-event="${esc(e.id)}">刪除</button></div>`:'',paymentOpen=canReportEventPayment(e.date,localDateKey()),eligible=claimedId&&(participantIds.includes(claimedId)||sessionPlayers.has(claimedId)||e.sessionFee?.playerIds.includes(claimedId)||(e.date===localDateKey()&&state.attendance.includes(claimedId))),myStatus=eligible?eventPaymentStatus(e,claimedId):'unpaid',reportButton=eligible&&perPersonFee?`<button class="btn event-payment-report ${myStatus}" type="button" data-event-payment-report="${esc(e.id)}" ${!paymentOpen||myStatus==='confirmed'?'disabled':''}>${myStatus==='confirmed'?'✓ 已繳費':myStatus==='pending'?'⌛ 待確認':'回報已繳費'}</button>`:'',paymentRows=isHost?Object.entries(normalizeEventPayments(e.payments)):[],adminPayments=paymentRows.length?`<div class="event-payment-admin"><strong>繳費確認</strong>${paymentRows.map(([id,row])=>`<span><b>${esc(pname(id))}</b><em class="${row.status}">${row.status==='confirmed'?'已繳費':'待確認'}</em>${row.status==='pending'?`<button class="btn primary" type="button" data-event-payment-confirm="${esc(e.id)}" data-player-id="${esc(id)}">確認</button><button class="btn danger-outline" type="button" data-event-payment-reject="${esc(e.id)}" data-player-id="${esc(id)}">駁回</button>`:`<button class="btn danger-outline" type="button" data-event-payment-reject="${esc(e.id)}" data-player-id="${esc(id)}">取消</button>`}</span>`).join('')}</div>`:'';return`<article class="next-event-entry"><div class="next-event-entry-head"><div class="next-event-main">${esc(formatEventDate(e.date,e.time,e.endTime))}</div>${actions}</div><div class="next-event-place"><span>📍 ${esc(e.location||'場地待公告')}</span>${e.location?googleMapsLink(e.location,'開啟地圖'):''}</div>${e.note?`<div class="next-event-note"><strong>🏸 場地備註：</strong>${esc(e.note)}</div>`:''}<div class="next-event-facts"><div class="next-event-participants">👥 ${participantText}</div>${payment}${shuttleUsage}</div>${players}${transfer}${reportButton?`<div class="event-payment-member">${reportButton}</div>`:''}${adminPayments}</article>`}).join('');
   const activeShuttleInput=document.activeElement?.matches?.('[data-session-shuttle-used]')?document.activeElement:null;
-  const shuttleDraft=activeShuttleInput?.dataset.shuttleEdited==='1'?{value:activeShuttleInput.value,start:activeShuttleInput.selectionStart,end:activeShuttleInput.selectionEnd}:null;
+  const shuttleDraft=activeShuttleInput?.dataset.shuttleEdited==='1'&&activeShuttleInput.value!==activeShuttleInput.dataset.shuttleRendered?{value:activeShuttleInput.value,start:activeShuttleInput.selectionStart,end:activeShuttleInput.selectionEnd}:null;
+  shuttleInputRenderLock++;
+  try{
   box.innerHTML=`<div class="next-event-card-head"><h3>📣 下次打球時間</h3></div><div class="next-event-list">${cards}</div>`;
   box.querySelectorAll('[data-edit-next-event]').forEach(button=>button.onclick=()=>openNextEventEditor(button.dataset.editNextEvent));
   box.querySelectorAll('[data-delete-next-event]').forEach(button=>button.onclick=()=>clearNextEvent(button.dataset.deleteNextEvent));
@@ -653,11 +655,13 @@ function renderNextEventAnnouncement(){
   box.querySelectorAll('[data-event-payment-confirm]').forEach(button=>button.onclick=()=>moderateNextEventPayment(button.dataset.eventPaymentConfirm,button.dataset.playerId,'confirmed'));
   box.querySelectorAll('[data-event-payment-reject]').forEach(button=>button.onclick=()=>moderateNextEventPayment(button.dataset.eventPaymentReject,button.dataset.playerId,'unpaid'));
   box.querySelectorAll('[data-session-shuttle-used]').forEach(input=>{
+    input.dataset.shuttleRendered=input.value;
     input.addEventListener('input',()=>{input.dataset.shuttleEdited='1'});
     input.addEventListener('change',()=>applySessionShuttleUsed(input));
     input.addEventListener('keydown',event=>{if(event.key==='Enter'){event.preventDefault();input.blur()}});
   });
   if(shuttleDraft){const input=box.querySelector('[data-session-shuttle-used]');if(input){input.value=shuttleDraft.value;input.dataset.shuttleEdited='1';input.focus({preventScroll:true});try{input.setSelectionRange(shuttleDraft.start,shuttleDraft.end)}catch{}}}
+  }finally{shuttleInputRenderLock--}
   renderSessionFeeModal();
 }
 let sessionFeeModalEventId='';
@@ -3667,6 +3671,15 @@ function sessionShuttleEditState(event=currentSessionEvent()){
   const {used}=sessionShuttleTotals(state.shuttleTubes,query.key,query.aliases),activeUsed=sessionShuttleUsage(tube,query.key,query.aliases),otherUsed=Math.max(0,used-activeUsed),maxActive=Math.min(100,activeUsed+tube.remainingShuttles);
   return{tube,used,activeUsed,otherUsed,min:otherUsed,max:otherUsed+maxActive,remaining:tube.remainingShuttles,total:tube.totalShuttles,query};
 }
+let shuttleInputRenderLock=0;
+function syncShuttleNumberInput(input,value){
+  if(!input||(input.dataset.shuttleEdited==='1'&&input.value!==input.dataset.shuttleRendered))return;
+  shuttleInputRenderLock++;
+  input.value=String(value);
+  input.dataset.shuttleRendered=input.value;
+  delete input.dataset.shuttleEdited;
+  shuttleInputRenderLock--;
+}
 function refreshResultShuttleEditor(){
   const bar=$('resultShuttleBar');
   if(!bar)return;
@@ -3676,11 +3689,11 @@ function refreshResultShuttleEditor(){
   const usedInput=$('resultShuttleUsed'),remainInput=$('resultShuttleRemaining');
   if(usedInput){
     usedInput.min=String(edit.min);usedInput.max=String(edit.max);usedInput.disabled=!isHost;
-    if(document.activeElement!==usedInput){usedInput.value=String(edit.used);delete usedInput.dataset.shuttleEdited}
+    syncShuttleNumberInput(usedInput,edit.used)
   }
   if(remainInput){
     remainInput.min='0';remainInput.max=String(edit.total);remainInput.disabled=!isHost;
-    if(document.activeElement!==remainInput){remainInput.value=String(edit.remaining);delete remainInput.dataset.shuttleEdited}
+    syncShuttleNumberInput(remainInput,edit.remaining)
   }
 }
 function commitSessionShuttle(tube,nextTube,event){
@@ -3689,8 +3702,9 @@ function commitSessionShuttle(tube,nextTube,event){
   syncShuttleCostNotice(activeShuttleTube());updateUseShuttleButtons();renderShuttleTubeManager();saveShuttleChange();
 }
 function applySessionShuttleUsed(input){
-  if(!isHost||!input)return;
-  if(input.dataset.shuttleEdited!=='1')return;
+  if(shuttleInputRenderLock||!input?.isConnected)return;
+  if(!isHost)return;
+  if(input.dataset.shuttleEdited!=='1'||input.value===input.dataset.shuttleRendered){delete input.dataset.shuttleEdited;return}
   delete input.dataset.shuttleEdited;
   const eventId=String(input.dataset.eventId||'');
   const event=eventId?normalizeNextEvents(state).find(item=>item.id===eventId)||null:currentSessionEvent();
@@ -3703,9 +3717,11 @@ function applySessionShuttleUsed(input){
 }
 function applyResultShuttleUsed(){applySessionShuttleUsed($('resultShuttleUsed'))}
 function applyResultShuttleRemaining(){
+  if(shuttleInputRenderLock)return;
   if(!isHost)return;
   const input=$('resultShuttleRemaining');
-  if(!input||input.dataset.shuttleEdited!=='1')return;
+  if(!input?.isConnected)return;
+  if(input.dataset.shuttleEdited!=='1'||input.value===input.dataset.shuttleRendered){delete input.dataset.shuttleEdited;return}
   delete input.dataset.shuttleEdited;
   const edit=sessionShuttleEditState();
   if(!edit)return;
