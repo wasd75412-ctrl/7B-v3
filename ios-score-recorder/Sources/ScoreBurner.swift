@@ -40,10 +40,15 @@ enum ScoreBurner {
         guard ready(asset), let videoTrack = asset.tracks(withMediaType: .video).first else { return false }
         let duration = CMTimeGetSeconds(asset.duration)
         guard duration.isFinite, duration > 0.05 else { return false }
-        let fitted = CGRect(origin: .zero, size: videoTrack.naturalSize).applying(videoTrack.preferredTransform)
+        var transform = videoTrack.preferredTransform
+        var fitted = CGRect(origin: .zero, size: videoTrack.naturalSize).applying(transform)
+        if abs(fitted.height) > abs(fitted.width) {
+            transform = transform.concatenating(CGAffineTransform(rotationAngle: -.pi / 2))
+            fitted = CGRect(origin: .zero, size: videoTrack.naturalSize).applying(transform)
+        }
         let canvas = CGSize(width: even(abs(fitted.width)), height: even(abs(fitted.height)))
         guard canvas.width >= 2, canvas.height >= 2 else { return false }
-        let upright = videoTrack.preferredTransform.concatenating(CGAffineTransform(translationX: -fitted.origin.x, y: -fitted.origin.y))
+        let upright = transform.concatenating(CGAffineTransform(translationX: -fitted.origin.x, y: -fitted.origin.y))
 
         let composition = AVMutableVideoComposition()
         composition.renderSize = canvas
@@ -95,13 +100,15 @@ enum ScoreBurner {
     }
 
     private static func addBoards(_ samples: [ScoreSample], duration: TimeInterval, canvas: CGSize, parent: CALayer) {
-        let frame = boardFrame(canvas)
         for span in spans(samples, duration: duration) {
-            guard let image = boardImage(span.sample, size: frame.size).cgImage else { continue }
+            guard let image = canvasImage(span.sample, canvas: canvas).cgImage else { continue }
             let layer = CALayer()
             layer.contents = image
             layer.contentsScale = 1
-            layer.frame = frame
+            layer.contentsGravity = .resize
+            layer.anchorPoint = CGPoint(x: 0.5, y: 0.5)
+            layer.bounds = CGRect(origin: .zero, size: canvas)
+            layer.position = CGPoint(x: canvas.width / 2, y: canvas.height / 2)
             layer.opacity = 0
             if span.start <= 0.05, span.end >= duration - 0.05 {
                 layer.opacity = 1
@@ -159,15 +166,29 @@ enum ScoreBurner {
     }
 
     private static func boardFrame(_ canvas: CGSize) -> CGRect {
-        var boardHeight = canvas.height * 0.24
-        var boardWidth = boardHeight * 320 / 92
-        let maxWidth = canvas.width * 0.62
-        if boardWidth > maxWidth {
-            boardWidth = maxWidth
-            boardHeight = boardWidth * 92 / 320
+        let marginX = canvas.width * 0.03
+        let marginY = canvas.height * 0.04
+        var boardWidth = min(canvas.width * 0.32, canvas.width - marginX * 2)
+        var boardHeight = boardWidth * 92 / 320
+        let maxHeight = min(canvas.height * 0.16, canvas.height - marginY * 2)
+        if boardHeight > maxHeight {
+            boardHeight = maxHeight
+            boardWidth = boardHeight * 320 / 92
         }
-        let margin = min(canvas.width, canvas.height) * 0.03
-        return CGRect(x: margin, y: margin, width: boardWidth, height: boardHeight)
+        return CGRect(x: marginX, y: marginY, width: boardWidth, height: boardHeight)
+    }
+
+    private static func canvasImage(_ sample: ScoreSample, canvas: CGSize) -> UIImage {
+        let board = boardFrame(canvas)
+        let format = UIGraphicsImageRendererFormat()
+        format.scale = 1
+        format.opaque = false
+        let renderer = UIGraphicsImageRenderer(size: canvas, format: format)
+        return renderer.image { _ in
+            let rowHeight = board.height / 2
+            drawRow(name: sample.teamA, score: sample.scoreA, rect: CGRect(x: board.minX, y: board.minY, width: board.width, height: rowHeight), start: UIColor(red: 0, green: 0.341, blue: 0.851, alpha: 1), end: UIColor(red: 0, green: 0.663, blue: 0.780, alpha: 1), accent: UIColor(red: 0.404, green: 0.910, blue: 0.976, alpha: 1))
+            drawRow(name: sample.teamB, score: sample.scoreB, rect: CGRect(x: board.minX, y: board.minY + rowHeight, width: board.width, height: rowHeight), start: UIColor(red: 0.851, green: 0.118, blue: 0.271, alpha: 1), end: UIColor(red: 1, green: 0.478, blue: 0, alpha: 1), accent: UIColor(red: 1, green: 0.820, blue: 0.400, alpha: 1))
+        }
     }
 
     private static func boardImage(_ sample: ScoreSample, size: CGSize) -> UIImage {
@@ -185,8 +206,11 @@ enum ScoreBurner {
     private static func drawRow(name: String, score: Int, rect: CGRect, start: UIColor, end: UIColor, accent: UIColor) {
         let scale = rect.width / 320
         let colors = [start.cgColor, end.cgColor] as CFArray
-        if let gradient = CGGradient(colorsSpace: CGColorSpaceCreateDeviceRGB(), colors: colors, locations: [0, 1]) {
-            UIGraphicsGetCurrentContext()?.drawLinearGradient(gradient, start: CGPoint(x: rect.minX, y: rect.midY), end: CGPoint(x: rect.maxX, y: rect.midY), options: [])
+        if let context = UIGraphicsGetCurrentContext(), let gradient = CGGradient(colorsSpace: CGColorSpaceCreateDeviceRGB(), colors: colors, locations: [0, 1]) {
+            context.saveGState()
+            context.clip(to: rect)
+            context.drawLinearGradient(gradient, start: CGPoint(x: rect.minX, y: rect.midY), end: CGPoint(x: rect.maxX, y: rect.midY), options: [])
+            context.restoreGState()
         }
         accent.setFill()
         UIBezierPath(rect: CGRect(x: rect.minX, y: rect.minY, width: 8 * scale, height: rect.height)).fill()

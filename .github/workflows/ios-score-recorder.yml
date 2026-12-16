@@ -47,8 +47,8 @@ jobs:
           plutil -replace NSMicrophoneUsageDescription -string '用於錄製現場聲音。' "$PLIST"
           plutil -replace NSPhotoLibraryAddUsageDescription -string '用於保存比賽影片。' "$PLIST"
           plutil -replace CFBundleDisplayName -string '7B 錄影' "$PLIST"
-          plutil -replace CFBundleShortVersionString -string '1.9' "$PLIST"
-          plutil -replace CFBundleVersion -string '10' "$PLIST"
+          plutil -replace CFBundleShortVersionString -string '1.14' "$PLIST"
+          plutil -replace CFBundleVersion -string '15' "$PLIST"
           plutil -replace UIRequiresFullScreen -bool YES "$PLIST"
           for key in NSCameraUsageDescription NSMicrophoneUsageDescription NSPhotoLibraryAddUsageDescription; do
             grep -a -q "$key" "$PLIST"
@@ -64,7 +64,7 @@ jobs:
           /usr/libexec/PlistBuddy -c "Add :CFBundleIcons:CFBundlePrimaryIcon:CFBundleIconFiles array" "$PLIST"
           /usr/libexec/PlistBuddy -c "Add :CFBundleIcons:CFBundlePrimaryIcon:CFBundleIconFiles:0 string AppIcon60x60" "$PLIST"
           /usr/libexec/PlistBuddy -c "Add :CFBundleIcons:CFBundlePrimaryIcon:CFBundleIconName string AppIcon" "$PLIST"
-          grep -a -q '1.9' "$PLIST"
+          grep -a -q '1.14' "$PLIST"
           grep -a -q AppIcon60x60 "$PLIST"
           test -f "$APP/AppIcon60x60@3x.png"
           ls -la "$APP" | head -n 40
@@ -84,6 +84,7 @@ jobs:
           name: SevenBScoreRecorder-ipa
           path: ios-score-recorder/SevenBScoreRecorder.ipa
           retention-days: 30
+
 
 
 

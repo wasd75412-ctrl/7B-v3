@@ -13,17 +13,13 @@ enum CaptureOrientation {
             cached = .landscapeRight
         case .landscapeRight:
             cached = .landscapeLeft
-        case .portrait:
-            cached = .portrait
-        case .portraitUpsideDown:
-            cached = .portraitUpsideDown
         default:
             let interface = window?.windowScene?.interfaceOrientation
                 ?? UIApplication.shared.connectedScenes
                     .compactMap { $0 as? UIWindowScene }
                     .first?.interfaceOrientation
-            if let interface, interface != .unknown {
-                cached = interface
+            if interface == .landscapeLeft || interface == .landscapeRight {
+                cached = interface ?? .landscapeRight
             } else {
                 cached = .landscapeRight
             }
