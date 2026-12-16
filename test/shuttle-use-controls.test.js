@@ -130,6 +130,8 @@ test('routes remote keys directly without multi-press delay',()=>{
   assert.match(main,/keepNewerShuttleUsage\(remoteTubes,outgoingTubes\)/);
   assert.match(main,/shouldShowNextEventAnnouncement\(event\.date,today\)\|\|sessionCombinedCosts\(event\)\.editable/);
   assert.match(main,/input\.dataset\.shuttleEdited!=='1'/);
+  assert.match(main,/activeShuttleInput\?\.dataset\.shuttleEdited==='1'/);
+  assert.match(main,/return shuttleSessionKeys\(event\?\.id\|\|'',event\?\.date\|\|localDateKey\(\)\)/);
   assert.match(main,/if\(resultVisible\)\{\s*if\(action==='undo'\)performScoreRemoteAction\('undo',\{announce:false\}\);\s*else if\(isResultScreenBurstPress\(command\)\)showScoreRemoteIndicator\('本場已結束'[^\n]*\n\s*else if\(isResultScreenNextMatchPress\(command,action\)\)startNextFromRemote\(\);\s*return true;\s*\}/);
 });
 
@@ -152,6 +154,7 @@ test('YUNTENG remote support is removed and the camera key only starts the match
   assert.match(cameraActivity,/if \(keyCode == android\.view\.KeyEvent\.KEYCODE_CAMERA\) \{\s*handleRecordingCameraKey\(event\);/);
   assert.doesNotMatch(cameraActivity,/sendRecordingCameraAction|recordingCameraCallbacks/);
 });
+
 
 
 

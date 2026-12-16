@@ -1,6 +1,6 @@
 import { calculateCombinedPerPersonFee } from './next-event.js';
 import { playedParticipantIds } from './session-participants.js';
-import { sessionShuttleTotals } from './shuttle-tube.js';
+import { sessionShuttleTotals, shuttleSessionKeys } from './shuttle-tube.js';
 
 const DATE_KEY=/^\d{4}-\d{2}-\d{2}$/;
 
@@ -49,7 +49,8 @@ export function sessionFeeNoticeFromRoom(room={},today=''){
   const eventId=nextEventIdentity(event);
   const playerIds=playedParticipantIds((Array.isArray(room.history)?room.history:[]).map(historyMatch).filter(match=>match&&matchDateKey(match)===date));
   if(!playerIds.length)return null;
-  const {cost}=sessionShuttleTotals(room.shuttleTubes,eventId,[eventId,`date:${date}`]);
+  const {key,aliases}=shuttleSessionKeys(eventId,date);
+  const {cost}=sessionShuttleTotals(room.shuttleTubes,key,aliases);
   const amount=calculateCombinedPerPersonFee(Math.max(0,Math.round(Number(event.rentalTotal)||0)),cost,playerIds.length);
   if(!amount)return null;
   const transfer={transferBankCode:String(event.transferBankCode||''),transferAccount:String(event.transferAccount||'')};
@@ -72,4 +73,5 @@ export function sessionFeeNoticePayload({siteUrl,roomId,eventId,amount,noticeId,
     actions:[{action:'report-payment',title:'回報繳費'}]
   };
 }
+
 

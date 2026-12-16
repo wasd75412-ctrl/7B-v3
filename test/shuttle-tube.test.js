@@ -15,6 +15,7 @@ import {
   seedShuttlePresets,
   sessionShuttleTotals,
   sessionShuttleUsage,
+  shuttleSessionKeys,
   setSessionShuttleRemaining,
   setSessionShuttleUsage,
   setShuttlePaymentStatus,
@@ -224,6 +225,19 @@ test('keeps a legacy tube active until the admin intentionally starts the new tu
   assert.equal(locked.find(tube=>tube.id==='new').status,'pending');
 });
 
+test('carries the previous evening into the overnight session and leaves an older event behind',()=>{
+  const evening=adjustSessionShuttleUsage(createShuttleTube({id:'tube',status:'active'}),-2,'date:2026-12-15');
+  const keys=shuttleSessionKeys('event-16','2026-12-16');
+  assert.deepEqual(keys.aliases,['event-16','date:2026-12-16','date:2026-12-15']);
+  assert.equal(sessionShuttleUsage(evening,keys.key,keys.aliases),2);
+  const continued=adjustSessionShuttleUsage(evening,-1,keys.key,keys.aliases);
+  assert.equal(continued.sessionUsageKey,'event-16');
+  assert.equal(continued.sessionUsedShuttles,3);
+  assert.equal(continued.remainingShuttles,9);
+  const older={sessionUsageKey:'event-13',sessionUsedShuttles:4,status:'active',totalShuttles:12,remainingShuttles:8};
+  assert.equal(sessionShuttleUsage(older,keys.key,keys.aliases),0);
+});
+
 test('counts usage stored under the date key when the session later has an event id',()=>{
   const used=adjustSessionShuttleUsage(createShuttleTube({id:'tube',status:'active'}),-1,'date:2026-11-30');
   assert.equal(sessionShuttleUsage(used,'event-today',['event-today','date:2026-11-30']),1);
@@ -262,6 +276,8 @@ test('edits session shuttle usage and moves the remaining stock with it',()=>{
   assert.equal(unchanged.remainingShuttles,8);
   assert.equal(unchanged.sessionUsageRevision,used.sessionUsageRevision);
 });
+
+
 
 
 
