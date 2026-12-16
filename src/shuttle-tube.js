@@ -12,6 +12,25 @@ export function shuttleShareCost(tubePrice=0,usedShuttles=0,playerCount=0){
   return Math.max(0,Number(usedShuttles)||0)*shuttleUnitPrice(tubePrice)/players;
 }
 
+const DATE_KEY=/^\d{4}-\d{2}-\d{2}$/;
+
+export function previousDateKey(date=''){
+  const match=String(date||'').match(/^(\d{4})-(\d{2})-(\d{2})$/);
+  if(!match)return '';
+  const day=new Date(Date.UTC(Number(match[1]),Number(match[2])-1,Number(match[3])));
+  day.setUTCDate(day.getUTCDate()-1);
+  return day.toISOString().slice(0,10);
+}
+
+export function shuttleSessionKeys(eventId='',date=''){
+  const day=DATE_KEY.test(date)?date:'';
+  const dateKey=day?`date:${day}`:'';
+  const previous=previousDateKey(day);
+  const previousKey=previous?`date:${previous}`:'';
+  const key=cleanText(eventId,180)||dateKey;
+  return{key,aliases:[...new Set([key,dateKey,previousKey].filter(Boolean))]};
+}
+
 export function sessionShuttleUsage(tube,sessionKey='',aliases=[]){
   const stored=cleanText(tube?.sessionUsageKey,180);
   const keys=new Set([sessionKey,...(Array.isArray(aliases)?aliases:[])].map(key=>cleanText(key,180)).filter(Boolean));
