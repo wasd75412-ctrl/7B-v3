@@ -383,7 +383,7 @@ test('removes the old score remote and test mode and offers practice matches tha
 
 test('keeps only the requested controls in normal score mode',()=>{
   const scoreActions=html.match(/<div class="score-actions">([\s\S]*?)<\/div>\s*<\/header>/)?.[1]||'';
-  for(const id of ['randomThemeToggle','fullscreenScore','refreshApp','syncSessionScore','undo','exitScore'])assert.match(scoreActions,new RegExp(`id="${id}"`));
+  for(const id of ['randomThemeToggle','scoreGenderGrouping','fullscreenScore','refreshApp','syncSessionScore','undo','exitScore'])assert.match(scoreActions,new RegExp(`id="${id}"`));
   assert.match(scoreActions,/id="scoreTheme"/);
   for(const id of ['voiceToggle','speakerTest','scoreRemoteQuickBtn','audioHelp'])assert.doesNotMatch(scoreActions,new RegExp(`id="${id}"`));
 });
@@ -432,7 +432,7 @@ test('offers ending today session at the bottom right of the finished match page
 });
 
 test('lays out finished-match primary actions below teams and returns close to court',()=>{
-  assert.match(html,/class="result-tools"><button id="shuffleNext"[\s\S]*?id="resultReturnShuttle"[\s\S]*?id="resultUseShuttle"[\s\S]*?id="closeResult"/);
+  assert.match(html,/class="result-tools"><button id="resultGenderGrouping"[\s\S]*?id="shuffleNext"[\s\S]*?id="resultReturnShuttle"[\s\S]*?id="resultUseShuttle"[\s\S]*?id="closeResult"/);
   assert.match(html,/class="next-grid"[\s\S]*?class="result-main-actions host-only"><button id="undoFinishedMatch"[^>]*>撤銷上一分<\/button><button id="startNextPractice"[^>]*>練習賽<\/button><button id="startNext"[^>]*>下一場<\/button>/);
   assert.match(styles,/#resultModal \.result-main-actions \.btn\{[^}]*min-height:72px[^}]*font-size:1\.3rem/);
   assert.match(styles,/#resultModal \.result-tools \.btn\{[^}]*min-width:58px[^}]*min-height:54px/);

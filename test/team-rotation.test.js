@@ -94,11 +94,18 @@ test('keeps gender grouping off when a match snapshot still says it is on',()=>{
 
 test('turning gender grouping off during a match is written immediately',()=>{
   const source=readFileSync(new URL('../src/main.js',import.meta.url),'utf8');
-  const handler=source.match(/\$\('genderGrouping'\)\.onchange=\(\)=>\{[\s\S]*?\n\};/)?.[0]||'';
+  const html=readFileSync(new URL('../index.html',import.meta.url),'utf8');
+  const handler=source.match(/function applyGenderGrouping\(enabled\)\{[\s\S]*?saveGenderGrouping\(\);\r?\n\}/)?.[0]||'';
   assert.match(handler,/saveGenderGrouping\(\)/);
   assert.doesNotMatch(handler,/saveSoon\(\)/);
+  assert.match(handler,/updatePriority\(\)/);
   assert.match(source,/function saveGenderGrouping\(\)\{if\(isHost&&roomRef\)void saveNow\(\)\.catch\(\(\)=>saveSoon\(\)\)\}/);
   assert.match(source,/next\.rules=keepGenderGroupingDuringMatch\(state\.rules,next\.rules,\{host:isHost,matchOpen:!!state\.match\?\.active&&state\.match\?\.winner==null,dateKey:localDateKey\(\)\}\)/);
+  assert.match(source,/\$\('genderGrouping'\)\.onchange=\(\)=>applyGenderGrouping\(\$\('genderGrouping'\)\.value==='1'\)/);
+  assert.match(source,/function toggleGenderGrouping\(\)\{if\(!isHost\)return;applyGenderGrouping\(!genderGroupingActive\(state\.rules,localDateKey\(\)\)\)\}/);
+  assert.match(source,/\$\('scoreGenderGrouping'\)\.onclick=toggleGenderGrouping;\r?\n\$\('resultGenderGrouping'\)\.onclick=toggleGenderGrouping;/);
+  assert.match(html,/id="scoreGenderGrouping"[^>]*aria-pressed="true"[^>]*>性別開<\/button>/);
+  assert.match(html,/id="resultGenderGrouping"[^>]*aria-pressed="true"[^>]*>性別開<\/button><button id="shuffleNext"/);
 });
 
 test('regrouping the court changes pairings without breaking gender grouping',()=>{

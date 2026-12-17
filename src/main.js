@@ -3076,7 +3076,7 @@ function renderCourt(){
   $('courtLayout').classList.toggle('singles-layout',singles);$('formatDoubles').classList.toggle('active',!singles);$('formatSingles').classList.toggle('active',singles);$('formatDoubles').setAttribute('aria-pressed',singles?'false':'true');$('formatSingles').setAttribute('aria-pressed',singles?'true':'false');
   $('goCourt').textContent=singles?'安排場上兩人':'安排場上四人';$('randomCourt').textContent=singles?'完全隨機兩人':'完全隨機四人';
   for(let i=0;i<4;i++){const s=$('p'+i),stateIndex=map[i],value=stateIndex===null?'':state.court[stateIndex]||'';s.innerHTML=options(value);s.value=value;s.onchange=()=>{if(!isHost||stateIndex===null)return;state.court[stateIndex]=s.value;state.court=state.court.filter(Boolean);if(!singles&&state.court.length===4){const safe=teammateSafeLineup(state.court);if(safe.join('|')!==state.court.join('|')){state.court=safe;renderCourt()}}reconcileWaitingQueue(state.court);bumpLineupRevision();renderWaiting();void persistLineupNow();saveSoon()}}
-  $('target').value=state.rules.target;$('cap').value=state.rules.cap;$('deuce').value=state.rules.deuce?'1':'0';$('genderGrouping').value=genderGroupingActive(state.rules,localDateKey())?'1':'0';$('regroupCourt').classList.toggle('hidden',singles||uniqueIds(state.court.filter(Boolean)).length!==4||matchInProgress(state.match));renderWaiting()
+  $('target').value=state.rules.target;$('cap').value=state.rules.cap;$('deuce').value=state.rules.deuce?'1':'0';updateGenderGroupingToggle();$('regroupCourt').classList.toggle('hidden',singles||uniqueIds(state.court.filter(Boolean)).length!==4||matchInProgress(state.match));renderWaiting()
 }
 function renderWaiting(){const expected=matchPlayerCount(state.match?.active?state.match.format:state.matchFormat),scheduled=state.match?.active&&state.match.winner!==null&&state.nextCall?.players?.length===expected?state.nextCall.players:state.court,used=scheduled.filter(Boolean),eligible=selectablePlayerIds().filter(id=>!used.includes(id)),preferred=eligible.includes(state.priority)?[state.priority]:[];const ordered=uniqueIds([...preferred,...state.waitingQueue]).filter(id=>eligible.includes(id));for(const id of eligible)if(!ordered.includes(id))ordered.push(id);state.waitingQueue=ordered;state.priority=ordered[0]||null;$('waiting').innerHTML=ordered.map((id,i)=>`<span class="chip ${i===0?'priority':''}">${esc(queueLabel(i,ordered.length))} · ${esc(pname(id))}</span>`).join('')||'<span class="sub">目前沒有候場球員</span>'}
 function winFor(sc){const {target,cap,deuce}=state.rules;for(let t=0;t<2;t++){const o=1-t;if(!deuce&&sc[t]>=target)return t;if(deuce&&sc[t]>=target&&sc[t]-sc[o]>=2)return t;if(deuce&&sc[t]>=cap)return t}return null}
@@ -3237,6 +3237,8 @@ function renderScore(){
   const m=state.match;
   renderPracticeMatch();
   $('scoreView').classList.toggle('singles-match',normalizeMatchFormat(m.format)===MATCH_FORMAT_SINGLES);
+  $('resultModal').classList.toggle('singles-result',normalizeMatchFormat(m.format)===MATCH_FORMAT_SINGLES);
+  updateGenderGroupingToggle();
   $('scoreView').dataset.scoreFont=normalizeScoreFont(m.scoreFont);
   const scoreAEl=$('scoreA'),scoreBEl=$('scoreB');
   scoreAEl.textContent=m.scores[0];
@@ -4096,16 +4098,45 @@ async function endTodaySession(triggerButton=null){
 }
 
 $('clearHistory').onclick=clearAllHistory;$('addPollOption').onclick=addPollOption;$('submitVote').onclick=submitPollVote;$('confirmNextEvent').onclick=confirmNextEvent;$('clearNextEvent').onclick=clearNextEvent;$('monthPick').value=localMonthKey();$('monthPick').onchange=renderStats;$('thisMonthBtn').onclick=()=>{$('monthPick').value=localMonthKey();renderStats()};$('createRoom').onclick=createRoom;$('joinRoom').onclick=()=>enterRoom($('joinCode').value);$('favoriteRoomBtn').onclick=()=>{const r=roomRecord(roomId)||rememberRoom(roomId,isHost);updateRoomRecord(roomId,{favorite:!r.favorite})};$('renameRoomBtn').onclick=()=>{const r=roomRecord(roomId)||rememberRoom(roomId,isHost),name=prompt('替這台裝置上的球局取一個名稱：',r.name||'7B 羽球團');if(name===null)return;updateRoomRecord(roomId,{name:name.trim().slice(0,30)})};$('autoReturnRoom').checked=localStorage.getItem(ROOM_AUTO_KEY)==='1';$('autoReturnRoom').onchange=()=>localStorage.setItem(ROOM_AUTO_KEY,$('autoReturnRoom').checked?'1':'0');$('adminLoginBtn').onclick=async()=>{const pin=prompt('輸入管理員 PIN：');if(pin===null)return;const h=await sha256(pin.trim());if(!adminPinHash||h!==adminPinHash)return alert('PIN 不正確。');hostToken=(await getDoc(roomRef)).data().hostToken;localStorage.setItem(hostKey(roomId),hostToken);isHost=true;$('roleBadge').textContent='管理員';$('roleBadge').className='pill host';$('viewerNote').classList.add('hidden');applyRole();broadcastScorerTab();renderAll();alert('已切換為管理員模式。')};$('qrBtn').onclick=()=>{const url=currentUrl();$('qrImage').src='https://api.qrserver.com/v1/create-qr-code/?size=300x300&data='+encodeURIComponent(url);$('qrRoomCode').textContent='房間代碼：'+roomId;$('qrModal').classList.remove('hidden')};$('closeQr').onclick=()=>$('qrModal').classList.add('hidden');$('claimPlayer').onclick=async()=>{const p=player(editId);if(!p)return;if(p.ownerHash&&p.ownerHash!==selfHash&&!confirm(`「${p.name}」目前綁定在另一台裝置。確定這是你的資料，並改綁到目前裝置嗎？`))return;const updated={...p,ownerHash:selfHash};await saveSelfPlayer(updated);$('selfNote').textContent=`你已認領「${p.name}」，現在可在這台裝置修改姓名、球拍與備註。`;$('selfNote').classList.remove('hidden');state.roster=state.roster.map(x=>x.id===p.id?updated:x);updateProfilePermissions();renderRoster()};$('joinCode').onkeydown=e=>{if(e.key==='Enter')enterRoom(e.target.value)};$('leaveBtn').onclick=()=>{if(unsubscribe)unsubscribe();sessionStorage.setItem(ROOM_SKIP_AUTO_ONCE,'1');history.replaceState(null,'',location.pathname);location.reload()};$('shareBtn').onclick=async()=>{const url=currentUrl();try{await navigator.clipboard.writeText(url);alert(`觀看網址已複製。\n房間代碼：${roomId}`)}catch{prompt('複製觀看網址：',url)}};$('openPollReminder').onclick=()=>page(6);all('.tab').forEach(b=>b.onclick=()=>page(+b.dataset.page));$('addPlayer').onclick=()=>{const n=$('newName').value.trim();if(!n)return;if(state.roster.some(p=>p.name===n))return alert('已有相同姓名');state.roster.push({id:randomToken(),name:n,voiceName:defaultVoiceName(n),avatar:'',racket:'',racketTension:'',racketString:'',backupRacket:'',backupTension:'',backupString:'',note:'',favorite:false,ownerHash:''});$('newName').value='';renderAll();saveSoon()};$('allAttend').onclick=()=>{state.attendance=state.roster.map(p=>p.id);reconcileWaitingQueue();renderAll();saveSoon()};$('clearAttend').onclick=()=>{state.attendance=[];state.court=[];state.waitingQueue=[];state.queueDraftChosen=[];state.priority=null;renderAll();saveSoon()};$('goCourt').onclick=()=>{if(state.attendance.length<4)return alert('至少需要四位出席球員');if(state.court.length<4)state.court=state.attendance.slice(0,4);reconcileWaitingQueue(state.court);renderAll();page(3);saveSoon()};$('randomCourt').onclick=()=>{state.court=shuffle(state.attendance).slice(0,4);reconcileWaitingQueue(state.court);renderAll();saveSoon()};$('target').onchange=()=>{state.rules.target=Math.max(1,+$('target').value||11);saveSoon()};$('cap').onchange=()=>{state.rules.cap=Math.max(state.rules.target,+$('cap').value||15);saveSoon()};$('deuce').onchange=()=>{state.rules.deuce=$('deuce').value==='1';saveSoon()};$('startMatch').onclick=()=>startMatch();$('startPracticeMatch').onclick=()=>startMatch({practice:true});$('resumeScore').onclick=()=>{if(!isHost||!state.match.active)return;claimScoring()};function addPoint(team){if(!isHost||state.match.winner!==null)return;dismissOfficialStartIndicator();state.match.rallies.push(team);replay()}const scoreSideA=$('namesA').closest('.score-side'),scoreSideB=$('namesB').closest('.score-side');scoreSideA.classList.add('clickable');scoreSideB.classList.add('clickable');scoreSideA.onclick=()=>addPoint(0);scoreSideB.onclick=()=>addPoint(1);$('scoreA').onclick=e=>{e.stopPropagation();addPoint(0)};$('scoreB').onclick=e=>{e.stopPropagation();addPoint(1)};$('undo').onclick=()=>{if(state.match.rallies.length){state.match.rallies.pop();replay()}};$('minusA').onclick=()=>{const i=state.match.rallies.lastIndexOf(0);if(i>=0){state.match.rallies.splice(i,1);replay()}};$('minusB').onclick=()=>{const i=state.match.rallies.lastIndexOf(1);if(i>=0){state.match.rallies.splice(i,1);replay()}};$('exitScore').onclick=()=>{scoreViewRequested=false;renderScore()};$('abandonMatch').onclick=abandonMatch;$('shuffleNext').onclick=()=>{const vals=shuffle([0,1,2,3].map(i=>$('n'+i).value));vals.forEach((v,i)=>{$('n'+i).value=v});updatePriority()};$('startNext').onclick=()=>startNext({practice:!!state.match.practice});$('startNextPractice').onclick=()=>startNext({practice:true});$('closeResult').onclick=()=>{dismissedResultKey=currentResultKey();$('resultModal').classList.add('hidden')};$('editName').addEventListener('input',()=>profileDirty.name=true);$('editRacket').addEventListener('input',()=>profileDirty.racket=true);$('editRacketTension').addEventListener('input',()=>profileDirty.racketTension=true);$('editRacketString').addEventListener('input',()=>profileDirty.racketString=true);$('editBackupRacket').addEventListener('input',()=>profileDirty.backupRacket=true);$('editBackupTension').addEventListener('input',()=>profileDirty.backupTension=true);$('editBackupString').addEventListener('input',()=>profileDirty.backupString=true);$('editNote').addEventListener('input',()=>profileDirty.note=true);$('editPhoto').onchange=async e=>{const file=e.target.files?.[0];if(!file)return;try{pendingAvatar=await compressPhoto(file);refreshProfilePreview()}catch(err){alert(err.message||'照片處理失敗')}e.target.value=''};$('removePhoto').onclick=()=>{pendingAvatar='';refreshProfilePreview()};$('saveEdit').onclick=saveEdit;$('deletePlayer').onclick=()=>{if(!confirm('刪除這位球員？'))return;state.roster=state.roster.filter(p=>p.id!==editId);state.attendance=state.attendance.filter(x=>x!==editId);state.court=state.court.filter(x=>x!==editId);state.waitingQueue=state.waitingQueue.filter(x=>x!==editId);state.queueDraftChosen=state.queueDraftChosen.filter(x=>x!==editId);$('editModal').classList.add('hidden');renderAll();saveSoon()};$('closeEdit').onclick=()=>$('editModal').classList.add('hidden');$('playerSearch').addEventListener('input',renderRoster);$('playerSort').addEventListener('change',renderRoster);document.addEventListener('dblclick',e=>e.preventDefault(),{passive:false});
-$('genderGrouping').onchange=()=>{
-  const enabled=$('genderGrouping').value==='1';
-  state.rules.genderGroupingEnabled=enabled;state.rules.genderGroupingOffDate=enabled?'':localDateKey();
+function updateGenderGroupingToggle(){
+  const enabled=genderGroupingActive(state.rules,localDateKey());
+  const select=$('genderGrouping');
+  if(select)select.value=enabled?'1':'0';
+  const label=enabled?'性別開':'性別關';
+  const action=enabled?'關閉性別分組':'開啟性別分組';
+  for(const id of ['scoreGenderGrouping','resultGenderGrouping']){
+    const button=$(id);
+    if(!button)continue;
+    button.setAttribute('aria-pressed',enabled?'true':'false');
+    button.setAttribute('aria-label',action);
+    button.title=action;
+    button.textContent=label;
+  }
+}
+function applyGenderGrouping(enabled){
+  state.rules.genderGroupingEnabled=!!enabled;
+  state.rules.genderGroupingOffDate=enabled?'':localDateKey();
   const court=uniqueIds(state.court.filter(Boolean));
   if(enabled&&normalizeMatchFormat(state.matchFormat)!==MATCH_FORMAT_SINGLES&&court.length===4&&!matchInProgress(state.match)){
     const safe=teammateSafeLineup(court);
     if(safe.join('|')!==state.court.join('|')){state.court=safe;reconcileWaitingQueue(state.court);bumpLineupRevision();renderCourt();void persistLineupNow()}
   }
+  const resultOpen=!!state.match?.active&&state.match.winner!==null&&!$('resultModal').classList.contains('hidden');
+  if(resultOpen&&normalizeMatchFormat(state.match.format)!==MATCH_FORMAT_SINGLES){
+    const selected=selectedNextLineup(state.match.format);
+    if(selected.length===4&&new Set(selected).size===4){
+      const before=selected.join('|');
+      updatePriority();
+      if(isHost&&selectedNextLineup(state.match.format).join('|')!==before){bumpLineupRevision();void persistLineupNow()}
+    }
+  }
+  updateGenderGroupingToggle();
   saveGenderGrouping();
-};
+}
+function toggleGenderGrouping(){if(!isHost)return;applyGenderGrouping(!genderGroupingActive(state.rules,localDateKey()))}
+$('genderGrouping').onchange=()=>applyGenderGrouping($('genderGrouping').value==='1');
+$('scoreGenderGrouping').onclick=toggleGenderGrouping;
+$('resultGenderGrouping').onclick=toggleGenderGrouping;
 let fastTap=null,fastTapDispatching=false,suppressNativeClick=null;
 function fastTapButton(target){return target?.closest?.('button:not(:disabled)')||null}
 document.addEventListener('pointerdown',event=>{
