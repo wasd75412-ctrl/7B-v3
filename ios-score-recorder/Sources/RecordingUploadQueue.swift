@@ -94,10 +94,16 @@ final class RecordingUploadQueue {
             return
         }
         var entry = entries[index]
-        if entry.details.isEmpty {
+        if entry.details.isEmpty || (RecordingTimeline.sameDay(startMs: entry.startMs, nowMs: now) && !RecordingTimeline.hasGameChapter(entry.details)) {
             prepare(index: index, automatic: automatic)
             return
         }
+        proceed(index: index, automatic: automatic)
+    }
+
+    private func proceed(index: Int, automatic: Bool) {
+        let now = Self.millis(Date())
+        let entry = entries[index]
         if entry.videoId.isEmpty && !RecordingTimeline.sameDay(startMs: entry.startMs, nowMs: now) {
             update(index: index, message: "僅今日自動上傳")
             step(automatic: automatic)
@@ -132,6 +138,10 @@ final class RecordingUploadQueue {
                 details = entry.details
             }
             let title = RecordingTimeline.title(startMs: entry.startMs, ordinal: self.ordinal(for: entry))
+            if details == entry.details {
+                self.proceed(index: index, automatic: automatic)
+                return
+            }
             self.update(index: index, title: title, details: details)
             self.step(automatic: automatic)
         }
