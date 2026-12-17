@@ -5,7 +5,7 @@ import UIKit
 final class YouTubeAccount: NSObject, ASWebAuthenticationPresentationContextProviding {
     static let shared = YouTubeAccount()
     // iOS OAuth client for tw.club7b.scorerecorder. Empty until the Cloud project has one.
-    static let clientID = ""
+    static let clientID = "883534015507-sjm09ds6ejoqmtld65apceeg701d0jq8.apps.googleusercontent.com"
 
     static var canLink: Bool { clientID.contains("googleusercontent.com") }
 
