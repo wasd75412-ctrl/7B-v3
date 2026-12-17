@@ -356,7 +356,9 @@ test('removes the old score remote and test mode and offers practice matches tha
   for(const id of ['testModeToggle','scoreTestModeToggle','testQuickWin','testWinA','testWinB','testModeBanner'])assert.doesNotMatch(html,new RegExp(`id="${id}"`));
   assert.doesNotMatch(mainSource,/testModeRevision|currentTestModeEnabled|toggleTestMode|finishTestMatch|randomTestLineup|testCompleted/);
   assert.doesNotMatch(styles,/test-mode-on|\.test-quick-win|test-record/);
-  assert.match(styles,/immersive-mode \.score-head \.score-actions>button:not\(#fullscreenScore\):not\(#officialStartScore\):not\(#undo\):not\(#syncSessionScore\)/);
+  assert.match(styles,/immersive-mode \.score-head \.score-actions>button:not\(#fullscreenScore\):not\(#officialStartScore\):not\(#undo\):not\(#syncSessionScore\):not\(#scoreGenderGrouping\)/);
+  assert.match(styles,/\.score-view\.immersive-mode #scoreGenderGrouping\{[^}]*position:fixed;[^}]*bottom:calc\(10px/);
+  assert.match(styles,/\.score-view\.immersive-mode\.singles-match #scoreGenderGrouping,[\s\S]{0,90}display:none/);
   assert.match(html,/id="startPracticeMatch"[^>]*>練習賽<\/button><button id="startMatch" class="btn primary">開始比賽<\/button>/);
   assert.match(html,/id="startNextPractice"[^>]*>練習賽<\/button><button id="startNext" class="btn primary">下一場<\/button>/);
   assert.match(html,/id="practiceBadge" class="practice-badge hidden">練習賽<\/span>/);

@@ -604,11 +604,40 @@ html.brand-font-fallback .brand-copy .brand-mark h1{
   box-shadow:0 0 0 3px rgba(255,225,79,.18);
 }
 .score-view.singles-match #scoreGenderGrouping,
+.score-view.immersive-mode.singles-match #scoreGenderGrouping,
 #resultModal.singles-result #resultGenderGrouping{display:none}
 #resultGenderGrouping{font-size:1rem}
 .score-view.immersive-mode .score-head>div:first-child>span:first-child,
-.score-view.immersive-mode .score-head .score-actions>button:not(#fullscreenScore):not(#officialStartScore):not(#undo):not(#syncSessionScore),
+.score-view.immersive-mode .score-head .score-actions>button:not(#fullscreenScore):not(#officialStartScore):not(#undo):not(#syncSessionScore):not(#scoreGenderGrouping),
 .score-view.immersive-mode .score-foot{display:none}
+.score-view.immersive-mode #scoreGenderGrouping{
+  position:fixed;
+  bottom:calc(10px + env(safe-area-inset-bottom));
+  left:50%;
+  z-index:80;
+  display:inline-flex;
+  align-items:center;
+  justify-content:center;
+  width:auto;
+  min-width:84px;
+  height:46px;
+  padding:0 14px;
+  color:#fff;
+  font-size:18px;
+  font-weight:900;
+  line-height:1;
+  transform:translateX(-50%);
+  border-color:rgba(255,255,255,.36);
+  background:rgba(12,18,24,.64);
+  box-shadow:0 6px 18px rgba(0,0,0,.28);
+  backdrop-filter:blur(8px);
+  -webkit-backdrop-filter:blur(8px);
+}
+.score-view.immersive-mode #scoreGenderGrouping[aria-pressed="true"]{
+  color:#17120e;
+  border-color:#fff18b;
+  background:#ffe14f;
+}
 .official-start-score-btn{border-color:#8ff0bd;background:#0c8f5b;color:#fff;font-size:1.35rem;font-weight:1000;min-width:46px;box-shadow:0 0 0 3px rgba(143,240,189,.18)}
 .score-view.immersive-mode .score-connection{
   position:fixed;
