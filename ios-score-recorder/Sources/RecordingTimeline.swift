@@ -39,7 +39,7 @@ enum RecordingTimeline {
         for match in matches {
             let end = match.endMs > 0 ? min(match.endMs, recordingEndMs) : recordingEndMs
             if match.startMs >= recordingEndMs || end <= recordingStartMs { continue }
-            if end > match.startMs { included.append(match) }
+            if end >= match.startMs { included.append(match) }
         }
         included.sort { $0.startMs < $1.startMs }
         var unique: [TimelineMatch] = []
@@ -110,12 +110,14 @@ enum RecordingTimeline {
 
     private static func match(from entry: [String: Any], names: [String: String], historyScores: Bool) -> [TimelineMatch] {
         if truth(entry["testMode"]) { return [] }
-        let start = parseTime(entry["startedAt"])
+        let started = parseTime(entry["startedAt"])
+        let ended = parseTime(entry["endedAt"])
+        let start = started > 0 ? started : ended
         if start <= 0 { return [] }
         let scores = scorePair(entry, historyScores: historyScores)
         return [TimelineMatch(
             startMs: start,
-            endMs: parseTime(entry["endedAt"]),
+            endMs: ended,
             left: side(names, players: teamSide(entry, key: "teamA", index: 0), first: entry["teamA1"], second: entry["teamA2"]),
             right: side(names, players: teamSide(entry, key: "teamB", index: 1), first: entry["teamB1"], second: entry["teamB2"]),
             scoreA: scores.0,

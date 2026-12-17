@@ -18,6 +18,8 @@ test('iPhone timeline uses the same game chapters as the console upload', () => 
   assert.match(timeline, /：/);
   assert.match(timeline, /錄影結束/);
   assert.match(timeline, /testMode/);
+  assert.match(timeline, /started > 0 \? started : ended/);
+  assert.match(timeline, /end >= match\.startMs/);
   assert.match(timeline, /Asia\/Taipei/);
   assert.match(timeline, /僅今日自動上傳|sameDay/);
   assert.match(history, /matchHistory/);
