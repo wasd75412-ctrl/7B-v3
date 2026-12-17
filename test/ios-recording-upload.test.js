@@ -39,6 +39,9 @@ test('iPhone uploads today\'s clip to the unlisted 7B playlist on Wi-Fi', () => 
   assert.match(queue, /今日上傳額度已滿/);
   assert.match(recorder, /RecordingUploadQueue\.shared\.take/);
   assert.match(root, /連結 YouTube/);
+  assert.match(root, /複製時間軸/);
+  assert.match(queue, /entry\.details\.isEmpty/);
+  assert.match(queue, /visibleTimeline/);
   assert.match(account, /https:\/\/www\.googleapis\.com\/auth\/youtube/);
   assert.match(account, /883534015507-sjm09ds6ejoqmtld65apceeg701d0jq8.apps.googleusercontent.com/);
   assert.match(read('ios-score-recorder/Sources/Info.plist'), /com.googleusercontent.apps.883534015507-sjm09ds6ejoqmtld65apceeg701d0jq8/);

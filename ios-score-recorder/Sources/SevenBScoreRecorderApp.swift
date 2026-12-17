@@ -27,6 +27,8 @@ final class RootViewController: UIViewController, UITextFieldDelegate {
     private let field = UITextField()
     private let startButton = UIButton(type: .system)
     private let uploadStatus = UILabel()
+    private let timelineView = UITextView()
+    private let copyButton = UIButton(type: .system)
     private let linkButton = UIButton(type: .system)
     private var waitingForKeyboard = false
 
@@ -36,7 +38,7 @@ final class RootViewController: UIViewController, UITextFieldDelegate {
         view.isOpaque = true
 
         let version = UILabel()
-        version.text = "1.17"
+        version.text = "1.18"
         version.textColor = .white
         version.font = .boldSystemFont(ofSize: 28)
         version.textAlignment = .center
@@ -71,7 +73,22 @@ final class RootViewController: UIViewController, UITextFieldDelegate {
         linkButton.addTarget(self, action: #selector(linkTapped), for: .touchUpInside)
         linkButton.isHidden = !YouTubeAccount.canLink
 
-        let column = UIStackView(arrangedSubviews: [version, field, startButton, uploadStatus, linkButton])
+        timelineView.backgroundColor = .clear
+        timelineView.textColor = .white
+        timelineView.font = .monospacedSystemFont(ofSize: 13, weight: .regular)
+        timelineView.isEditable = false
+        timelineView.isSelectable = true
+        timelineView.isScrollEnabled = true
+        timelineView.textContainerInset = .zero
+        timelineView.textContainer.lineFragmentPadding = 0
+        timelineView.isHidden = true
+        copyButton.setTitle("複製時間軸", for: .normal)
+        copyButton.setTitleColor(.white, for: .normal)
+        copyButton.titleLabel?.font = .boldSystemFont(ofSize: 17)
+        copyButton.addTarget(self, action: #selector(copyTimeline), for: .touchUpInside)
+        copyButton.isHidden = true
+
+        let column = UIStackView(arrangedSubviews: [version, field, startButton, uploadStatus, timelineView, copyButton, linkButton])
         column.axis = .vertical
         column.spacing = 16
         column.translatesAutoresizingMaskIntoConstraints = false
@@ -80,7 +97,8 @@ final class RootViewController: UIViewController, UITextFieldDelegate {
             column.centerXAnchor.constraint(equalTo: view.centerXAnchor),
             column.centerYAnchor.constraint(equalTo: view.centerYAnchor),
             column.widthAnchor.constraint(equalToConstant: 280),
-            field.heightAnchor.constraint(equalToConstant: 44)
+            field.heightAnchor.constraint(equalToConstant: 44),
+            timelineView.heightAnchor.constraint(equalToConstant: 220)
         ])
     }
 
@@ -91,11 +109,23 @@ final class RootViewController: UIViewController, UITextFieldDelegate {
         UploadNetwork.start()
         YouTubeAccount.shared.onStatus = { [weak self] text in self?.showUpload(text) }
         RecordingUploadQueue.shared.onStatus = { [weak self] text in self?.showUpload(text) }
+        RecordingUploadQueue.shared.onTimeline = { [weak self] text in self?.showTimeline(text) }
+        showTimeline(RecordingUploadQueue.shared.visibleTimeline())
         RecordingUploadQueue.shared.resume(automatic: false)
     }
 
     @objc private func linkTapped() {
         YouTubeAccount.shared.link(from: self)
+    }
+
+    @objc private func copyTimeline() {
+        UIPasteboard.general.string = timelineView.text
+    }
+
+    private func showTimeline(_ text: String) {
+        timelineView.text = text
+        timelineView.isHidden = text.isEmpty
+        copyButton.isHidden = text.isEmpty
     }
 
     private func showUpload(_ text: String) {

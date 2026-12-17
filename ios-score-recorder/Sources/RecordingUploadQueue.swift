@@ -17,6 +17,7 @@ struct UploadEntry: Codable {
 final class RecordingUploadQueue {
     static let shared = RecordingUploadQueue()
     var onStatus: ((String) -> Void)?
+    var onTimeline: ((String) -> Void)?
 
     private let lock = NSLock()
     private var entries: [UploadEntry] = []
@@ -63,6 +64,13 @@ final class RecordingUploadQueue {
         resume(automatic: false)
     }
 
+    func visibleTimeline() -> String {
+        lock.lock()
+        let text = entries.reversed().compactMap { $0.details.isEmpty ? nil : $0.details }.joined(separator: "\n\n")
+        lock.unlock()
+        return text
+    }
+
     func resume(automatic: Bool) {
         lock.lock()
         let busy = working
@@ -86,6 +94,10 @@ final class RecordingUploadQueue {
             return
         }
         var entry = entries[index]
+        if entry.details.isEmpty {
+            prepare(index: index, automatic: automatic)
+            return
+        }
         if entry.videoId.isEmpty && !RecordingTimeline.sameDay(startMs: entry.startMs, nowMs: now) {
             update(index: index, message: "僅今日自動上傳")
             step(automatic: automatic)
@@ -106,7 +118,7 @@ final class RecordingUploadQueue {
             finishBatch(message: "等待 Wi-Fi")
             return
         }
-        prepare(index: index, automatic: automatic)
+        upload(index: index, automatic: automatic)
     }
 
     private func prepare(index: Int, automatic: Bool) {
@@ -120,8 +132,8 @@ final class RecordingUploadQueue {
                 details = entry.details
             }
             let title = RecordingTimeline.title(startMs: entry.startMs, ordinal: self.ordinal(for: entry))
-            self.update(index: index, title: title, details: details, message: "上傳中 0%")
-            self.upload(index: index, automatic: automatic)
+            self.update(index: index, title: title, details: details)
+            self.step(automatic: automatic)
         }
     }
 
@@ -213,9 +225,11 @@ final class RecordingUploadQueue {
         if let videoId { entries[index].videoId = videoId }
         if let playlistAdded { entries[index].playlistAdded = playlistAdded }
         if let message { entries[index].message = message }
+        let timelineChanged = details != nil
         persist()
         let text = entries[index].message
         lock.unlock()
+        if timelineChanged { publishTimeline() }
         if !text.isEmpty { publish(text) }
     }
 
@@ -245,6 +259,11 @@ final class RecordingUploadQueue {
 
     private func publish(_ text: String) {
         DispatchQueue.main.async { self.onStatus?(text) }
+    }
+
+    private func publishTimeline() {
+        let text = visibleTimeline()
+        DispatchQueue.main.async { self.onTimeline?(text) }
     }
 
     private static func millis(_ date: Date) -> Int64 {
