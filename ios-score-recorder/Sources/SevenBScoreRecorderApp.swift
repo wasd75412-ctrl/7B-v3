@@ -26,6 +26,8 @@ struct RootHost: UIViewControllerRepresentable {
 final class RootViewController: UIViewController, UITextFieldDelegate {
     private let field = UITextField()
     private let startButton = UIButton(type: .system)
+    private let uploadStatus = UILabel()
+    private let linkButton = UIButton(type: .system)
     private var waitingForKeyboard = false
 
     override func viewDidLoad() {
@@ -34,7 +36,7 @@ final class RootViewController: UIViewController, UITextFieldDelegate {
         view.isOpaque = true
 
         let version = UILabel()
-        version.text = "1.14"
+        version.text = "1.15"
         version.textColor = .white
         version.font = .boldSystemFont(ofSize: 28)
         version.textAlignment = .center
@@ -56,7 +58,20 @@ final class RootViewController: UIViewController, UITextFieldDelegate {
         startButton.contentEdgeInsets = UIEdgeInsets(top: 10, left: 18, bottom: 10, right: 18)
         startButton.addTarget(self, action: #selector(startTapped), for: .touchUpInside)
 
-        let column = UIStackView(arrangedSubviews: [version, field, startButton])
+        uploadStatus.textColor = .white
+        uploadStatus.font = .systemFont(ofSize: 15)
+        uploadStatus.textAlignment = .center
+        uploadStatus.isHidden = true
+        linkButton.setTitle("連結 YouTube", for: .normal)
+        linkButton.setTitleColor(.white, for: .normal)
+        linkButton.titleLabel?.font = .boldSystemFont(ofSize: 17)
+        linkButton.backgroundColor = UIColor(red: 0.78, green: 0.09, blue: 0.09, alpha: 1)
+        linkButton.layer.cornerRadius = 8
+        linkButton.contentEdgeInsets = UIEdgeInsets(top: 10, left: 18, bottom: 10, right: 18)
+        linkButton.addTarget(self, action: #selector(linkTapped), for: .touchUpInside)
+        linkButton.isHidden = !YouTubeAccount.canLink
+
+        let column = UIStackView(arrangedSubviews: [version, field, startButton, uploadStatus, linkButton])
         column.axis = .vertical
         column.spacing = 16
         column.translatesAutoresizingMaskIntoConstraints = false
@@ -73,6 +88,20 @@ final class RootViewController: UIViewController, UITextFieldDelegate {
         super.viewDidAppear(animated)
         view.window?.backgroundColor = .black
         view.window?.isOpaque = true
+        UploadNetwork.start()
+        YouTubeAccount.shared.onStatus = { [weak self] text in self?.showUpload(text) }
+        RecordingUploadQueue.shared.onStatus = { [weak self] text in self?.showUpload(text) }
+        RecordingUploadQueue.shared.resume(automatic: false)
+    }
+
+    @objc private func linkTapped() {
+        YouTubeAccount.shared.link(from: self)
+    }
+
+    private func showUpload(_ text: String) {
+        uploadStatus.text = text
+        uploadStatus.isHidden = text.isEmpty
+        linkButton.isHidden = !YouTubeAccount.canLink || YouTubeAccount.shared.isLinked
     }
 
     func textFieldShouldReturn(_ textField: UITextField) -> Bool {

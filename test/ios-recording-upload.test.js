@@ -1,0 +1,48 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+
+const read = (path) => readFileSync(new URL(`../${path}`, import.meta.url), 'utf8');
+const timeline = read('ios-score-recorder/Sources/RecordingTimeline.swift');
+const history = read('ios-score-recorder/Sources/MatchHistoryClient.swift');
+const network = read('ios-score-recorder/Sources/UploadNetwork.swift');
+const account = read('ios-score-recorder/Sources/YouTubeAccount.swift');
+const uploader = read('ios-score-recorder/Sources/YouTubeUploader.swift');
+const queue = read('ios-score-recorder/Sources/RecordingUploadQueue.swift');
+const recorder = read('ios-score-recorder/Sources/MatchRecorder.swift');
+const root = read('ios-score-recorder/Sources/SevenBScoreRecorderApp.swift');
+
+test('iPhone timeline uses the same game chapters as the console upload', () => {
+  assert.match(timeline, /00:00:00  準備與熱身/);
+  assert.match(timeline, /Game\\\(index \+ 1\)/);
+  assert.match(timeline, /：/);
+  assert.match(timeline, /錄影結束/);
+  assert.match(timeline, /testMode/);
+  assert.match(timeline, /Asia\/Taipei/);
+  assert.match(timeline, /僅今日自動上傳|sameDay/);
+  assert.match(history, /matchHistory/);
+  assert.match(history, /endedAt/);
+  assert.match(history, /GREATER_THAN_OR_EQUAL/);
+});
+
+test('iPhone uploads today\'s clip to the unlisted 7B playlist on Wi-Fi', () => {
+  assert.match(uploader, /privacyStatus": "unlisted"/);
+  assert.match(uploader, /uploadType=resumable/);
+  assert.match(uploader, /7B羽球社/);
+  assert.match(uploader, /quotaExceeded/);
+  assert.match(uploader, /uploadLimitExceeded/);
+  assert.match(network, /172 && parts\[1\] == 20 && parts\[2\] == 10 && parts\[3\] < 16/);
+  assert.match(network, /192 && parts\[1\] == 168 && parts\[2\] == 43/);
+  assert.match(queue, /僅今日自動上傳/);
+  assert.match(queue, /等待 Wi-Fi/);
+  assert.match(queue, /個人熱點不上傳/);
+  assert.match(queue, /今日上傳額度已滿/);
+  assert.match(recorder, /RecordingUploadQueue\.shared\.take/);
+  assert.match(root, /連結 YouTube/);
+  assert.match(account, /https:\/\/www\.googleapis\.com\/auth\/youtube/);
+  for (const source of [timeline, history, network, account, uploader, queue, recorder]) {
+    assert.doesNotMatch(source, /(?<!\.)\basync\b|\bawait\b|@MainActor/);
+  }
+});
+
+
