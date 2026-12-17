@@ -23,6 +23,12 @@ final class MatchRecorder: NSObject, ObservableObject, AVCaptureFileOutputRecord
     private var movieOrientation = UIInterfaceOrientation.landscapeRight
     private var marks: [(date: Date, board: Scoreboard)] = []
     var orientationWindow: () -> UIWindow? = { nil }
+    private let roomId: String
+
+    init(roomId: String) {
+        self.roomId = roomId
+        super.init()
+    }
 
     func start() {
         CaptureOrientation.capture(window: orientationWindow())
@@ -285,8 +291,9 @@ final class MatchRecorder: NSObject, ObservableObject, AVCaptureFileOutputRecord
             }) { [weak self] success, _ in
                 guard let self else { done(); return }
                 if success {
+                    let started = self.startedAt ?? Date()
+                    RecordingUploadQueue.shared.take(file: url, roomId: self.roomId, startedAt: started, endedAt: Date())
                     self.queue.async { [weak self] in self?.pendingURL = nil }
-                    try? FileManager.default.removeItem(at: url)
                     DispatchQueue.main.async { self.finished = true }
                 } else {
                     self.queue.async { [weak self] in self?.intent = .none }

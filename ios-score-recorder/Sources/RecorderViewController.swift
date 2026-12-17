@@ -4,6 +4,7 @@ import UIKit
 
 final class RecorderViewController: UIViewController {
     private var recorder: MatchRecorder?
+    private let roomId: String
     private let scores: LiveScoreClient
     private let onClose: () -> Void
     private var cancellables = Set<AnyCancellable>()
@@ -21,6 +22,7 @@ final class RecorderViewController: UIViewController {
     private let backButton = UIButton(type: .system)
 
     init(roomId: String, onClose: @escaping () -> Void) {
+        self.roomId = roomId
         self.scores = LiveScoreClient(roomId: roomId)
         self.onClose = onClose
         super.init(nibName: nil, bundle: nil)
@@ -86,7 +88,7 @@ final class RecorderViewController: UIViewController {
         view.window?.isOpaque = true
         guard !didStart else { return }
         didStart = true
-        let recorder = MatchRecorder()
+        let recorder = MatchRecorder(roomId: roomId)
         self.recorder = recorder
         let layer = AVCaptureVideoPreviewLayer()
         layer.videoGravity = .resizeAspectFill

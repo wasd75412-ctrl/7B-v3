@@ -2,13 +2,18 @@
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0"><dict>
 <key>CFBundleDisplayName</key><string>7B 錄影</string>
-<key>CFBundleShortVersionString</key><string>1.14</string>
-<key>CFBundleVersion</key><string>15</string>
+<key>CFBundleShortVersionString</key><string>1.17</string>
+<key>CFBundleVersion</key><string>18</string>
 <key>UILaunchScreen</key><dict/>
 <key>UIRequiresFullScreen</key><true/>
 <key>NSCameraUsageDescription</key><string>用於錄製比賽。</string>
 <key>NSMicrophoneUsageDescription</key><string>用於錄製現場聲音。</string>
 <key>NSPhotoLibraryAddUsageDescription</key><string>用於保存比賽影片。</string>
+<key>CFBundleURLTypes</key>
+<array><dict>
+<key>CFBundleURLName</key><string>tw.club7b.scorerecorder</string>
+<key>CFBundleURLSchemes</key><array><string>com.googleusercontent.apps.883534015507-sjm09ds6ejoqmtld65apceeg701d0jq8</string></array>
+</dict></array>
 <key>UISupportedInterfaceOrientations</key>
 <array>
 <string>UIInterfaceOrientationPortrait</string>
