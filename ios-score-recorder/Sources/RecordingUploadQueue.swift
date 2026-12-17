@@ -87,22 +87,22 @@ final class RecordingUploadQueue {
         }
         var entry = entries[index]
         if entry.videoId.isEmpty && !RecordingTimeline.sameDay(startMs: entry.startMs, nowMs: now) {
-            update(index, message: "僅今日自動上傳")
+            update(index: index, message: "僅今日自動上傳")
             step(automatic: automatic)
             return
         }
         if !YouTubeAccount.shared.isLinked {
-            update(index, message: "YouTube 未連結")
+            update(index: index, message: "YouTube 未連結")
             finishBatch(message: "YouTube 未連結")
             return
         }
         if UploadNetwork.isHotspotOnly() {
-            update(index, message: "個人熱點不上傳")
+            update(index: index, message: "個人熱點不上傳")
             finishBatch(message: "個人熱點不上傳")
             return
         }
         if !UploadNetwork.isConnected() {
-            update(index, message: "等待 Wi-Fi")
+            update(index: index, message: "等待 Wi-Fi")
             finishBatch(message: "等待 Wi-Fi")
             return
         }
@@ -120,7 +120,7 @@ final class RecordingUploadQueue {
                 details = entry.details
             }
             let title = RecordingTimeline.title(startMs: entry.startMs, ordinal: self.ordinal(for: entry))
-            self.update(index, title: title, details: details, message: "上傳中 0%")
+            self.update(index: index, title: title, details: details, message: "上傳中 0%")
             self.upload(index: index, automatic: automatic)
         }
     }
@@ -130,14 +130,14 @@ final class RecordingUploadQueue {
         if !entry.videoId.isEmpty {
             YouTubeAccount.shared.token { [weak self] token in
                 guard let self, let token else {
-                    self?.update(index, message: "YouTube 未連結")
+                    self?.update(index: index, message: "YouTube 未連結")
                     self?.finishBatch(message: "YouTube 未連結")
                     return
                 }
                 YouTubeUploader.shared.addToPlaylist(token: token, videoId: entry.videoId) { playlist in
-                    if case .success = playlist { self.update(index, playlistAdded: true) }
+                    if case .success = playlist { self.update(index: index, playlistAdded: true) }
                     YouTubeUploader.shared.finish(token: token, videoId: entry.videoId, title: entry.title, description: entry.details) { _ in
-                        self.update(index, message: "已上傳")
+                        self.update(index: index, message: "已上傳")
                         self.step(automatic: automatic)
                     }
                 }
@@ -147,16 +147,16 @@ final class RecordingUploadQueue {
         YouTubeAccount.shared.token { [weak self] token in
             guard let self else { return }
             guard let token else {
-                self.update(index, message: "YouTube 未連結")
+                self.update(index: index, message: "YouTube 未連結")
                 self.finishBatch(message: "YouTube 未連結")
                 return
             }
             let file = self.directory.appendingPathComponent(entry.fileName)
             let length = ((try? FileManager.default.attributesOfItem(atPath: file.path))?[.size] as? NSNumber)?.int64Value ?? 0
             let begin: (String) -> Void = { sessionURL in
-                self.update(index, sessionURL: sessionURL)
+                self.update(index: index, sessionURL: sessionURL)
                 YouTubeUploader.shared.upload(sessionURL: sessionURL, token: token, file: file, length: length, progress: { percent in
-                    self.update(index, message: "上傳中 \(percent)%")
+                    self.update(index: index, message: "上傳中 \(percent)%")
                 }) { result in
                     self.uploaded(index: index, automatic: automatic, token: token, file: file, result: result)
                 }
@@ -181,14 +181,14 @@ final class RecordingUploadQueue {
         case let .failure(error):
             fail(index: index, error: error)
         case let .success(videoId):
-            update(index, videoId: videoId, message: "上傳中 100%")
+            update(index: index, videoId: videoId, message: "上傳中 100%")
             try? FileManager.default.removeItem(at: file)
             let entry = entries[index]
             YouTubeUploader.shared.addToPlaylist(token: token, videoId: videoId) { [weak self] playlist in
                 guard let self else { return }
-                if case .success = playlist { self.update(index, playlistAdded: true) }
+                if case .success = playlist { self.update(index: index, playlistAdded: true) }
                 YouTubeUploader.shared.finish(token: token, videoId: videoId, title: entry.title, description: entry.details) { _ in
-                    self.update(index, message: "已上傳")
+                    self.update(index: index, message: "已上傳")
                     self.step(automatic: automatic)
                 }
             }
@@ -197,7 +197,7 @@ final class RecordingUploadQueue {
 
     private func fail(index: Int, error: Error) {
         let quota = (error as? YouTubeFailure)?.isQuota == true
-        update(index, message: quota ? "今日上傳額度已滿" : "上傳失敗")
+        update(index: index, message: quota ? "今日上傳額度已滿" : "上傳失敗")
         finishBatch(message: quota ? "今日上傳額度已滿" : "上傳失敗")
     }
 
