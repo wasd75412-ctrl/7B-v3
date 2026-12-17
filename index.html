@@ -252,6 +252,7 @@
         </select>
       </label>
       <button id="randomThemeToggle" class="btn host-only" type="button" aria-label="開啟下一場隨機背景" title="下一場隨機背景" aria-pressed="false">🎲</button>
+      <button id="scoreGenderGrouping" class="btn host-only" type="button" aria-label="關閉性別分組" title="關閉性別分組" aria-pressed="true">性別開</button>
       <button id="fullscreenScore" class="btn" type="button" aria-label="進入全螢幕" title="進入全螢幕">⛶</button>
       <button id="officialStartScore" class="btn official-start-score-btn" type="button" aria-label="比賽正式開始" title="比賽正式開始">▶️</button>
       <button id="syncSessionScore" class="btn host-only" type="button" aria-label="同步" title="同步">同步</button>
@@ -404,7 +405,7 @@
 <div id="resultModal" class="modal hidden"><div class="modal-card result-card">
   <div class="result-topbar">
     <div class="result-heading"><h2 id="winnerTitle">比賽結束</h2><p id="finalScore"></p></div>
-    <div class="result-tools"><button id="shuffleNext" class="btn host-only" aria-label="再次完全隨機" title="再次完全隨機">🎲</button><button id="resultReturnShuttle" class="btn host-only" aria-label="加回一顆球" title="加回一顆球">+1</button><button id="resultUseShuttle" class="btn host-only" aria-label="使用一顆球" title="使用一顆球">−1</button><button id="closeResult" class="btn" aria-label="回到場上" title="回到場上">✕</button></div>
+    <div class="result-tools"><button id="resultGenderGrouping" class="btn host-only" type="button" aria-label="關閉性別分組" title="關閉性別分組" aria-pressed="true">性別開</button><button id="shuffleNext" class="btn host-only" aria-label="再次完全隨機" title="再次完全隨機">🎲</button><button id="resultReturnShuttle" class="btn host-only" aria-label="加回一顆球" title="加回一顆球">+1</button><button id="resultUseShuttle" class="btn host-only" aria-label="使用一顆球" title="使用一顆球">−1</button><button id="closeResult" class="btn" aria-label="回到場上" title="回到場上">✕</button></div>
   </div>
   <div id="nextMatchLayout" class="next-grid"><div class="next-team a"><h3>A隊</h3><div class="slot"><select id="n0"></select></div><div class="slot doubles-only"><select id="n1"></select></div></div><div class="next-team b"><h3>B隊</h3><div class="slot"><select id="n2"></select></div><div class="slot doubles-only"><select id="n3"></select></div></div></div>
   <div id="resultShuttleBar" class="result-shuttle host-only is-off"><label>本場使用 <input id="resultShuttleUsed" type="number" min="0" max="100" step="1" inputmode="numeric"> 顆</label><label>剩餘 <input id="resultShuttleRemaining" type="number" min="0" step="1" inputmode="numeric"> 顆</label></div>
