@@ -409,10 +409,6 @@ private synchronized void clearStartRequest(String requestedMatchId) {
         Feedback feedback = new Feedback((success, message) -> {
             if (request.callback != null) request.callback.onComplete(success, message, request.action);
         });
-        if (request.action == VolumeKeyInterpreter.Action.TOGGLE_GENDER) {
-            publishGenderState(id, feedback);
-            return;
-        }
         long handoffAt = System.currentTimeMillis();
         boolean direct = sendDirect("action", command);
         // Only the Firestore copy can carry the link send time, which splits a late press into phone and network parts.
@@ -475,76 +471,6 @@ private synchronized void clearStartRequest(String requestedMatchId) {
             default:
                 return "";
         }
-    }
-
-    // The scoreboard already applies live-score fields. Write the flipped state itself so one press cannot be toggled twice.
-    private void publishGenderState(String commandId, Feedback feedback) {
-        RemoteSessionStore.Session session = RemoteSessionStore.getSession(context);
-        DocumentReference room = firestore.collection("badmintonRooms").document(session.roomId);
-        DocumentReference liveScore = liveScoreReference(session);
-        room.get().addOnCompleteListener(roomTask -> {
-            if (!roomTask.isSuccessful() || roomTask.getResult() == null) {
-                feedback.report(false, roomTask.getException() == null ? "性別分組沒有寫入" : errorMessage(roomTask.getException()));
-                return;
-            }
-            liveScore.get().addOnCompleteListener(liveTask -> {
-                if (!liveTask.isSuccessful() || liveTask.getResult() == null) {
-                    feedback.report(false, liveTask.getException() == null ? "性別分組沒有寫入" : errorMessage(liveTask.getException()));
-                    return;
-                }
-                DocumentSnapshot roomSnap = roomTask.getResult();
-                DocumentSnapshot liveSnap = liveTask.getResult();
-                Map<String, Object> rules = mapValue(roomSnap.get("rules"));
-                long roomEpoch = longValue(rules.get("genderGroupingEpoch"));
-                long liveEpoch = liveSnap.exists() ? longValue(liveSnap.get("genderGroupingEpoch")) : 0L;
-                boolean enabled = liveEpoch > roomEpoch
-                        ? enabledValue(liveSnap.get("genderGroupingEnabled"))
-                        : enabledValue(rules.get("genderGroupingEnabled"));
-                String offDate = liveEpoch > roomEpoch
-                        ? textValue(liveSnap.get("genderGroupingOffDate"))
-                        : textValue(rules.get("genderGroupingOffDate"));
-                String today = java.time.LocalDate.now(java.time.ZoneId.of("Asia/Taipei")).toString();
-                boolean active = enabled || today.isEmpty() || !today.equals(offDate);
-                boolean nextEnabled = !active;
-                String nextOffDate = nextEnabled ? "" : today;
-                long nextEpoch = Math.max(roomEpoch, liveEpoch) + 1L;
-                Map<String, Object> roomFields = new HashMap<>();
-                roomFields.put("rules.genderGroupingEnabled", nextEnabled);
-                roomFields.put("rules.genderGroupingOffDate", nextOffDate);
-                roomFields.put("rules.genderGroupingEpoch", nextEpoch);
-                roomFields.put("rules.genderGroupingCommandId", commandId);
-                room.update(roomFields).addOnCompleteListener(roomWrite -> {
-                    if (!roomWrite.isSuccessful()) {
-                        feedback.report(false, roomWrite.getException() == null ? "性別分組沒有寫入" : errorMessage(roomWrite.getException()));
-                        return;
-                    }
-                    if (!liveSnap.exists()) {
-                        feedback.report(true, "已切換性別分組");
-                        return;
-                    }
-                    Map<String, Object> gender = new HashMap<>();
-                    gender.put("genderGroupingEnabled", nextEnabled);
-                    gender.put("genderGroupingOffDate", nextOffDate);
-                    gender.put("genderGroupingEpoch", nextEpoch);
-                    gender.put("genderGroupingCommandId", commandId);
-                    liveScore.update(gender)
-                            .addOnSuccessListener(ignored -> feedback.report(true, "已切換性別分組"))
-                            .addOnFailureListener(error -> feedback.report(false, errorMessage(error)));
-                });
-            });
-        });
-    }
-
-    private static boolean enabledValue(Object value) {
-        return !(value instanceof Boolean) || (Boolean) value;
-    }
-
-    private static String textValue(Object value) {
-        return value == null ? "" : String.valueOf(value);
-    }
-
-    private static long longValue(Object value) {
-        return value instanceof Number ? ((Number) value).longValue() : 0L;
     }
 
     private DocumentReference liveScoreReference(RemoteSessionStore.Session session) {
