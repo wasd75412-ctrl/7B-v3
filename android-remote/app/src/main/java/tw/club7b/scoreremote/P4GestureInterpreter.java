@@ -10,6 +10,8 @@ final class P4GestureInterpreter {
     static final float SWIPE_SLOP_DP = 56f;
 
     private static final long DUPLICATE_ACTION_MS = 150L;
+    static final long VOLUME_BURST_MS = 550L;
+    static final long VOLUME_CLICK_MS = 420L;
 
     private boolean tracking;
     private boolean touched;
@@ -22,6 +24,9 @@ final class P4GestureInterpreter {
     private float lastY;
     private long lastActionAt = Long.MIN_VALUE;
     private VolumeKeyInterpreter.Action lastAction = VolumeKeyInterpreter.Action.NONE;
+    private int burstKey = -1;
+    private long burstAt = Long.MIN_VALUE;
+    private boolean burstActed;
 
     boolean isP4Event(MotionEvent event) {
         return event != null && isP4Name(deviceName(event));
@@ -126,6 +131,21 @@ final class P4GestureInterpreter {
         moved = false;
         genderZone = false;
         return gender ? 1 : 0;
+    }
+
+    // A held orange key repeats the same volume code. One click of the bottom-right button does not.
+    // -1 wait and start, 1 toggle gender, 0 swallow.
+    int classifyVolumeTap(int keyCode, long now) {
+        boolean burst = burstKey == keyCode && now >= burstAt && now - burstAt <= VOLUME_BURST_MS;
+        burstKey = keyCode;
+        burstAt = now;
+        if (!burst) {
+            burstActed = false;
+            return -1;
+        }
+        if (burstActed) return 0;
+        burstActed = true;
+        return keyCode == KeyEvent.KEYCODE_VOLUME_UP ? 1 : 0;
     }
 
     VolumeKeyInterpreter.Action finishTracking(long eventTime) {

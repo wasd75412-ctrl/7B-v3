@@ -85,6 +85,7 @@ public final class LoopCameraActivity extends ComponentActivity {
     private final Runnable recoverRecording = this::startRecordingIfVisible;
     private final P4GestureInterpreter p4Gestures = new P4GestureInterpreter();
     private Runnable pendingP4Settle;
+    private Runnable pendingVolumeStart;
     private final VolumeKeyInterpreter cameraKeys = new VolumeKeyInterpreter();
     private Runnable pendingCameraLongPress;
     private BackgroundScoreController remoteScoreController;
@@ -242,6 +243,29 @@ public final class LoopCameraActivity extends ComponentActivity {
         return super.dispatchTouchEvent(event);
     }
 
+    private void scheduleCameraVolumeStart() {
+        cancelPendingVolumeStart();
+        pendingVolumeStart = () -> {
+            pendingVolumeStart = null;
+            if (remoteScoreController == null) remoteScoreController = new BackgroundScoreController(this);
+            remoteScoreController.startOfficialMatch((success, message) -> handler.post(() ->
+                    Toast.makeText(LoopCameraActivity.this, message, Toast.LENGTH_SHORT).show()));
+        };
+        handler.postDelayed(pendingVolumeStart, P4GestureInterpreter.VOLUME_CLICK_MS);
+    }
+
+    private void cancelPendingVolumeStart() {
+        if (pendingVolumeStart == null) return;
+        handler.removeCallbacks(pendingVolumeStart);
+        pendingVolumeStart = null;
+    }
+
+    private void sendCameraGender() {
+        if (remoteScoreController == null) remoteScoreController = new BackgroundScoreController(this);
+        remoteScoreController.toggleGenderGrouping((success, message) -> handler.post(() ->
+                Toast.makeText(LoopCameraActivity.this, message, Toast.LENGTH_SHORT).show()));
+    }
+
     private boolean consumeP4Key(android.view.KeyEvent event) {
         if (event == null || event.getDevice() == null) return false;
         String name = event.getDevice().getName();
@@ -253,19 +277,19 @@ public final class LoopCameraActivity extends ComponentActivity {
         if (event.getAction() == android.view.KeyEvent.ACTION_DOWN && event.getRepeatCount() == 0
                 && (P4GestureInterpreter.isOfficialStartKey(name, event.getKeyCode()) || recoveredStart)) {
             int held = p4Gestures.onHeldVolume(event.getKeyCode());
-            if (held == 1) {
+            if (held >= 0) {
                 if (pendingP4Settle != null) handler.removeCallbacks(pendingP4Settle);
                 pendingP4Settle = null;
-                if (remoteScoreController == null) remoteScoreController = new BackgroundScoreController(this);
-                remoteScoreController.toggleGenderGrouping((success, message) -> handler.post(() ->
-                        Toast.makeText(LoopCameraActivity.this, message, Toast.LENGTH_SHORT).show()));
-            } else if (held < 0) {
-                if (remoteScoreController == null) remoteScoreController = new BackgroundScoreController(this);
-                remoteScoreController.startOfficialMatch((success, message) -> handler.post(() ->
-                        Toast.makeText(LoopCameraActivity.this, message, Toast.LENGTH_SHORT).show()));
-            } else if (pendingP4Settle != null) {
-                handler.removeCallbacks(pendingP4Settle);
-                pendingP4Settle = null;
+                cancelPendingVolumeStart();
+                if (held == 1) sendCameraGender();
+            } else {
+                int burst = p4Gestures.classifyVolumeTap(event.getKeyCode(), android.os.SystemClock.uptimeMillis());
+                if (burst < 0) {
+                    scheduleCameraVolumeStart();
+                } else {
+                    cancelPendingVolumeStart();
+                    if (burst == 1) sendCameraGender();
+                }
             }
         } else if (isP4GenderGroupingPress(event, namedP4)) {
             if (remoteScoreController == null) remoteScoreController = new BackgroundScoreController(this);
