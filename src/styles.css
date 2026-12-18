@@ -644,6 +644,33 @@ html.brand-font-fallback .brand-copy .brand-mark h1{
   border-color:#fff18b;
   background:#ffe14f;
 }
+#scoreGenderLive{display:none}
+.score-view.immersive-mode #scoreGenderLive{
+  display:block;
+  grid-column:1 / -1;
+  justify-self:center;
+  align-self:start;
+  margin-top:42px;
+  padding:8px 18px;
+  border-radius:999px;
+  color:#fff;
+  background:rgba(12,18,24,.86);
+  font-size:clamp(1.7rem,3.4vw,2.8rem)!important;
+  font-weight:900;
+  line-height:1;
+  letter-spacing:0;
+  text-shadow:none;
+  transform:none;
+  backdrop-filter:none;
+  -webkit-backdrop-filter:none;
+  pointer-events:none;
+}
+.score-view.immersive-mode[data-gender="on"] #scoreGenderLive{
+  color:#17120e;
+  background:#ffe14f;
+}
+.score-view.singles-match #scoreGenderLive,
+.score-view.immersive-mode.singles-match #scoreGenderLive{display:none!important}
 .official-start-score-btn{border-color:#8ff0bd;background:#0c8f5b;color:#fff;font-size:1.35rem;font-weight:1000;min-width:46px;box-shadow:0 0 0 3px rgba(143,240,189,.18)}
 .score-view.immersive-mode .score-connection{
   position:fixed;
