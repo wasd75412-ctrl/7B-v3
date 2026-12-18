@@ -106,6 +106,28 @@ final class P4GestureInterpreter {
         return tracking;
     }
 
+    boolean hasMoved() {
+        return moved;
+    }
+
+    static long settleDelay(boolean moved) {
+        return moved ? 120L : 700L;
+    }
+
+    // 1 toggles gender, 0 swallows the hold, -1 is a separate button.
+    // Long-press up sends volume while the pad is held. The bottom-right start button sends
+    // volume without holding the pad.
+    int onHeldVolume(int keyCode) {
+        if (!tracking) return -1;
+        boolean gender = keyCode == KeyEvent.KEYCODE_VOLUME_UP && !moved && !emitted;
+        emitted = true;
+        tracking = false;
+        touched = false;
+        moved = false;
+        genderZone = false;
+        return gender ? 1 : 0;
+    }
+
     VolumeKeyInterpreter.Action finishTracking(long eventTime) {
         if (!tracking) return VolumeKeyInterpreter.Action.NONE;
         return finish(false, eventTime);

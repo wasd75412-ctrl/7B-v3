@@ -85,4 +85,21 @@ public final class P4GestureInterpreterTest {
         assertFalse(P4GestureInterpreter.isGenderGroupingKey(KeyEvent.KEYCODE_MEDIA_NEXT));
         assertFalse(P4GestureInterpreter.isOfficialStartKey("P4 Consumer Control", KeyEvent.KEYCODE_HOME));
     }
+
+    @Test
+    public void holdingTheUpPadTogglesGenderWithoutUndoing() {
+        P4GestureInterpreter gestures = new P4GestureInterpreter();
+        gestures.begin(530f, 180f, true);
+        assertEquals(1, gestures.onHeldVolume(KeyEvent.KEYCODE_VOLUME_UP));
+        assertEquals(VolumeKeyInterpreter.Action.NONE, gestures.finishTracking(1800L));
+        assertEquals(-1, new P4GestureInterpreter().onHeldVolume(KeyEvent.KEYCODE_VOLUME_UP));
+    }
+
+    @Test
+    public void holdingTheDownPadDoesNothing() {
+        P4GestureInterpreter gestures = new P4GestureInterpreter();
+        gestures.begin(530f, 900f, true);
+        assertEquals(0, gestures.onHeldVolume(KeyEvent.KEYCODE_VOLUME_DOWN));
+        assertEquals(VolumeKeyInterpreter.Action.NONE, gestures.finishTracking(1800L));
+    }
 }
