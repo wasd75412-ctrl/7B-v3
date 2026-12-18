@@ -55,8 +55,7 @@ enum ScoreBurner {
         reader.add(videoOutput)
 
         let bitrate = sourceBitrate(videoTrack)
-        let codec = sourceCodec(videoTrack)
-        guard let videoInput = videoInput(codec: codec, canvas: canvas, bitrate: bitrate, fps: frameRate(videoTrack), writer: writer) else {
+        guard let videoInput = videoInput(canvas: canvas, bitrate: bitrate, fps: frameRate(videoTrack), writer: writer) else {
             return nil
         }
         videoInput.expectsMediaDataInRealTime = false
@@ -210,34 +209,24 @@ enum ScoreBurner {
         max(Int(track.estimatedDataRate.rounded()), 8_000_000)
     }
 
-    private static func sourceCodec(_ track: AVAssetTrack) -> AVVideoCodecType {
-        for item in track.formatDescriptions {
-            guard let description = item as? CMFormatDescription else { continue }
-            if CMFormatDescriptionGetMediaSubType(description) == kCMVideoCodecType_HEVC { return .hevc }
-        }
-        return .h264
-    }
-
-    private static func videoInput(codec: AVVideoCodecType, canvas: CGSize, bitrate: Int, fps: Int32, writer: AVAssetWriter) -> AVAssetWriterInput? {
-        let chosen = writer.canApply(outputSettings: compression(codec, canvas: canvas, bitrate: bitrate, fps: fps), forMediaType: .video) ? codec : AVVideoCodecType.h264
-        let settings = compression(chosen, canvas: canvas, bitrate: bitrate, fps: fps)
+    private static func videoInput(canvas: CGSize, bitrate: Int, fps: Int32, writer: AVAssetWriter) -> AVAssetWriterInput? {
+        let settings = compression(canvas: canvas, bitrate: bitrate, fps: fps)
         guard writer.canApply(outputSettings: settings, forMediaType: .video) else { return nil }
         return AVAssetWriterInput(mediaType: .video, outputSettings: settings)
     }
 
-    private static func compression(_ codec: AVVideoCodecType, canvas: CGSize, bitrate: Int, fps: Int32) -> [String: Any] {
-        var properties: [String: Any] = [
-            AVVideoAverageBitRateKey: bitrate,
-            AVVideoExpectedSourceFrameRateKey: fps,
-            AVVideoMaxKeyFrameIntervalKey: fps * 2,
-            AVVideoAllowFrameReorderingKey: true
-        ]
-        properties[AVVideoProfileLevelKey] = codec == .hevc ? AVVideoProfileLevelHEVCMainAutoLevel : AVVideoProfileLevelH264HighAutoLevel
+    private static func compression(canvas: CGSize, bitrate: Int, fps: Int32) -> [String: Any] {
         return [
-            AVVideoCodecKey: codec,
+            AVVideoCodecKey: AVVideoCodecType.h264,
             AVVideoWidthKey: Int(canvas.width),
             AVVideoHeightKey: Int(canvas.height),
-            AVVideoCompressionPropertiesKey: properties
+            AVVideoCompressionPropertiesKey: [
+                AVVideoAverageBitRateKey: bitrate,
+                AVVideoExpectedSourceFrameRateKey: fps,
+                AVVideoMaxKeyFrameIntervalKey: fps * 2,
+                AVVideoAllowFrameReorderingKey: true,
+                AVVideoProfileLevelKey: AVVideoProfileLevelH264HighAutoLevel
+            ]
         ]
     }
 
