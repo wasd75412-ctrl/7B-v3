@@ -2338,6 +2338,13 @@ function scheduleAndroidRemoteRender(full=false){
   });
 }
 function applyLiveScoreState(data,{announce=true}={}){
+  const genderEpoch=Number(data?.genderGroupingEpoch)||0;
+  if(state.rules&&genderEpoch>=1&&genderEpoch>=(Number(state.rules.genderGroupingEpoch)||0)){
+    state.rules.genderGroupingEnabled=data.genderGroupingEnabled!==false;
+    state.rules.genderGroupingOffDate=String(data.genderGroupingOffDate||'');
+    state.rules.genderGroupingEpoch=genderEpoch;
+    if(data.genderGroupingCommandId)state.rules.genderGroupingCommandId=String(data.genderGroupingCommandId);
+  }
   const before=matchScoreSignature(),beforeMatch=state.match,match=keepOfficialStart(beforeMatch,decodeLiveMatch(data,beforeMatch));
   if(!canApplyMatch(match))return false;
   const shouldFinish=beforeMatch.matchId===match.matchId&&beforeMatch.winner===null&&match.winner!==null&&isHost&&!requestedAndroidRemote&&scoreViewRequested;
@@ -2695,9 +2702,18 @@ async function deleteArchivedMatches(matchIds){
     await batch.commit();
   }
 }
+function genderLiveFields(){
+  return {
+    genderGroupingEnabled:state.rules?.genderGroupingEnabled!==false,
+    genderGroupingOffDate:String(state.rules?.genderGroupingOffDate||''),
+    genderGroupingEpoch:Number(state.rules?.genderGroupingEpoch)||0,
+    ...(state.rules?.genderGroupingCommandId?{genderGroupingCommandId:String(state.rules.genderGroupingCommandId)}:{})
+  };
+}
 function liveScorePayload(){
   return{
     ...createLiveScoreData(state.match),
+    ...genderLiveFields(),
     scorerGuard:{browser:browserDeviceId,version:BCM_VERSION,versionKey:versionSortKey(BCM_VERSION),device:scoreDeviceId},
     updatedAt:serverTimestamp()
   };
@@ -3421,6 +3437,7 @@ function saveGenderGrouping(attempt=0){
   const offDate=String(state.rules.genderGroupingOffDate||'');
   const epoch=Number(state.rules.genderGroupingEpoch)||0;
   persistHostSnapshot();
+  if(liveScoreRef)setDoc(liveScoreRef,liveScorePayload(),{merge:true}).catch(()=>{});
   pendingRoomWrites++;updateSyncBadge();
   runTransaction(db,async tx=>{
     const snap=await tx.get(roomRef);
@@ -4135,7 +4152,6 @@ function updateGenderGroupingToggle(){
   const label=enabled?'性別開':'性別關';
   const action=enabled?'關閉性別分組':'開啟性別分組';
   const view=$('scoreView');
-  const fullscreen=!!(document.fullscreenElement||document.webkitFullscreenElement)||!!view?.classList.contains('immersive-mode');
   for(const id of ['scoreGenderGrouping','resultGenderGrouping']){
     const button=$(id);
     if(!button)continue;
@@ -4143,13 +4159,16 @@ function updateGenderGroupingToggle(){
     button.setAttribute('aria-pressed',enabled?'true':'false');
     button.setAttribute('aria-label',action);
     button.title=action;
-    button.textContent=label;
-    if(id==='scoreGenderGrouping'&&fullscreen){
+    const labelNode=document.createElement('span');
+    labelNode.textContent=label;
+    button.replaceChildren(labelNode);
+    if(id==='scoreGenderGrouping'){
+      if(view)view.dataset.gender=enabled?'on':'off';
       button.style.color=enabled?'#17120e':'#fff';
       button.style.backgroundColor=enabled?'#ffe14f':'rgba(12,18,24,.72)';
-    }else{
-      button.style.removeProperty('color');
-      button.style.removeProperty('background-color');
+      button.style.transform='none';
+      button.style.webkitBackdropFilter='none';
+      button.style.backdropFilter='none';
     }
     if(button.isConnected)void button.offsetWidth;
   }
@@ -4173,6 +4192,7 @@ function applyGenderGrouping(enabled){
     }
   }
   updateGenderGroupingToggle();
+  if(state.match?.active)renderScore();
   requestAnimationFrame(()=>updateGenderGroupingToggle());
   saveGenderGrouping();
 }
