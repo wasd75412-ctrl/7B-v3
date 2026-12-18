@@ -47,7 +47,8 @@ final class BackgroundScoreController {
 
     void toggleGenderGrouping(FullscreenCallback callback) {
         long now = SystemClock.uptimeMillis();
-        if (now - lastGenderToggleAt < 800L) return;
+        // Long.MIN_VALUE subtraction overflows, so an unset stamp must not count as a recent toggle.
+        if (lastGenderToggleAt != Long.MIN_VALUE && now - lastGenderToggleAt < 800L) return;
         lastGenderToggleAt = now;
         if (callback != null) callback.onComplete(true, "切換性別");
         submitDirect(VolumeKeyInterpreter.Action.TOGGLE_GENDER, (success, message, ignored) -> {
