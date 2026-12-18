@@ -47,6 +47,7 @@ public final class MainActivity extends Activity {
     private final VolumeKeyInterpreter volumeKeys = new VolumeKeyInterpreter();
     private final P4GestureInterpreter p4Gestures = new P4GestureInterpreter();
     private Runnable pendingP4Settle;
+    private Runnable pendingVolumeStart;
     private final Handler keyHandler = new Handler(Looper.getMainLooper());
     private final RemoteKeyRelay.Listener remoteKeyListener = this::handleRemoteKeyEvent;
     private WebView webView;
@@ -393,9 +394,16 @@ public final class MainActivity extends Activity {
             int held = p4Gestures.onHeldVolume(event.getKeyCode());
             if (held >= 0) {
                 cancelP4Settle();
+                cancelPendingVolumeStart();
                 if (held == 1) sendRemoteGenderGroupingCommand();
             } else {
-                sendRemoteOfficialStartCommand();
+                int burst = p4Gestures.classifyVolumeTap(event.getKeyCode(), SystemClock.uptimeMillis());
+                if (burst < 0) {
+                    scheduleVolumeStart();
+                } else {
+                    cancelPendingVolumeStart();
+                    if (burst == 1) sendRemoteGenderGroupingCommand();
+                }
             }
         } else if (isP4GenderGroupingPress(event, namedP4)) {
             sendRemoteGenderGroupingCommand();
@@ -408,6 +416,21 @@ public final class MainActivity extends Activity {
         if (!P4GestureInterpreter.isGenderGroupingKey(event.getKeyCode())) return false;
         if (namedP4) return true;
         return !PhoneKeySource.isBuiltIn(event.getDevice()) && P4GestureInterpreter.p4Connected();
+    }
+
+    private void scheduleVolumeStart() {
+        cancelPendingVolumeStart();
+        pendingVolumeStart = () -> {
+            pendingVolumeStart = null;
+            sendRemoteOfficialStartCommand();
+        };
+        keyHandler.postDelayed(pendingVolumeStart, P4GestureInterpreter.VOLUME_CLICK_MS);
+    }
+
+    private void cancelPendingVolumeStart() {
+        if (pendingVolumeStart == null) return;
+        keyHandler.removeCallbacks(pendingVolumeStart);
+        pendingVolumeStart = null;
     }
 
     private void sendRemoteOfficialStartCommand() {
