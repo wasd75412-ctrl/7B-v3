@@ -248,6 +248,7 @@ public final class MainActivity extends Activity {
             case TEAM_A_PLUS:
             case TEAM_B_PLUS:
             case UNDO:
+            case TOGGLE_GENDER:
                 scoreController().submitDirect(action, callback, inputAt);
                 return;
             default:

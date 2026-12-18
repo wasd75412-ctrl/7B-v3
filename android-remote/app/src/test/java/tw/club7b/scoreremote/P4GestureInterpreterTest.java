@@ -21,6 +21,12 @@ public final class P4GestureInterpreterTest {
                 P4GestureInterpreter.classify(-800f, -20f, true));
         assertEquals(VolumeKeyInterpreter.Action.UNDO,
                 P4GestureInterpreter.classify(0f, 0f, false));
+        assertEquals(VolumeKeyInterpreter.Action.TOGGLE_GENDER,
+                P4GestureInterpreter.classify(0f, 0f, false, true));
+        assertEquals(VolumeKeyInterpreter.Action.TEAM_A_PLUS,
+                P4GestureInterpreter.classify(4f, 900f, true, true));
+        assertTrue(P4GestureInterpreter.isGenderZone(40f, 900f, 1000f, 1000f));
+        assertFalse(P4GestureInterpreter.isGenderZone(530f, 515f, 1000f, 1000f));
     }
 
     @Test
