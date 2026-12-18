@@ -4231,7 +4231,8 @@ function updateGenderGroupingToggle(){
   const live=$('scoreGenderLive');
   const bindLive=node=>{if(node)node.onclick=event=>{event.stopPropagation();toggleGenderGrouping()};};
   if(live&&live.textContent!==label){
-    const next=document.createElement('b');
+    const next=document.createElement('button');
+    next.type='button';
     next.id='scoreGenderLive';
     next.textContent=label;
     bindLive(next);

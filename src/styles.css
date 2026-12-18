@@ -666,6 +666,10 @@ html.brand-font-fallback .brand-copy .brand-mark h1{
   pointer-events:auto;
   cursor:pointer;
   z-index:6;
+  min-width:112px;
+  min-height:52px;
+  border:0;
+  font-family:inherit;
 }
 .score-view.immersive-mode[data-gender="on"] #scoreGenderLive{
   color:#17120e;

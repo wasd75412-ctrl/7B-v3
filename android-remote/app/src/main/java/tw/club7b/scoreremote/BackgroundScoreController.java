@@ -52,9 +52,9 @@ final class BackgroundScoreController {
             return;
         }
         lastGenderToggleAt = now;
-        sendAction(new Request(VolumeKeyInterpreter.Action.TOGGLE_GENDER, (success, message, ignored) -> {
+        submitDirect(VolumeKeyInterpreter.Action.TOGGLE_GENDER, (success, message, ignored) -> {
             if (callback != null) callback.onComplete(success, success ? "已切換性別分組" : message);
-        }, System.currentTimeMillis(), now));
+        }, now);
     }
 
     private void sendShuttleCommand(VolumeKeyInterpreter.Action action, String successMessage, FullscreenCallback callback) {
@@ -116,7 +116,8 @@ final class BackgroundScoreController {
     synchronized void submitDirect(VolumeKeyInterpreter.Action action, Callback callback, long inputAt) {
         if (action != VolumeKeyInterpreter.Action.TEAM_A_PLUS
                 && action != VolumeKeyInterpreter.Action.TEAM_B_PLUS
-                && action != VolumeKeyInterpreter.Action.UNDO) return;
+                && action != VolumeKeyInterpreter.Action.UNDO
+                && action != VolumeKeyInterpreter.Action.TOGGLE_GENDER) return;
         ensureMatchListener(RemoteSessionStore.getSession(context));
         submitResolved(action, callback, inputAt);
     }

@@ -15,6 +15,7 @@ final class P4GestureInterpreter {
     private boolean touched;
     private boolean moved;
     private boolean emitted;
+    private boolean genderZone;
     private float startX;
     private float startY;
     private float lastX;
@@ -75,6 +76,7 @@ final class P4GestureInterpreter {
         if (action == MotionEvent.ACTION_DOWN || action == MotionEvent.ACTION_POINTER_DOWN
                 || action == MotionEvent.ACTION_HOVER_ENTER || (move && !tracking)) {
             begin(event.getX(), event.getY(), action != MotionEvent.ACTION_HOVER_ENTER && action != MotionEvent.ACTION_HOVER_MOVE);
+            if (touched) genderZone = isGenderZone(event);
             if (!move) return VolumeKeyInterpreter.Action.NONE;
         }
         if (!tracking) return VolumeKeyInterpreter.Action.NONE;
@@ -107,6 +109,7 @@ final class P4GestureInterpreter {
             touched = false;
             moved = false;
             emitted = false;
+            genderZone = false;
             startX = lastX = x;
             startY = lastY = y;
         }
@@ -133,7 +136,7 @@ final class P4GestureInterpreter {
         emitted = false;
         if (alreadyEmitted) return VolumeKeyInterpreter.Action.NONE;
         if (!didMove && (!pressed || canceled)) return VolumeKeyInterpreter.Action.NONE;
-        return deliver(classify(dx, dy, didMove), eventTime);
+        return deliver(classify(dx, dy, didMove, genderZone), eventTime);
     }
 
     private VolumeKeyInterpreter.Action deliver(VolumeKeyInterpreter.Action resolved, long eventTime) {
@@ -152,12 +155,33 @@ final class P4GestureInterpreter {
         if (Math.hypot(x - startX, y - startY) >= slop) moved = true;
     }
 
+    static boolean isGenderZone(float x, float y, float maxX, float maxY) {
+        return maxX > 1f && maxY > 1f && x <= maxX * 0.30f && y >= maxY * 0.70f;
+    }
+
+    private static boolean isGenderZone(MotionEvent event) {
+        return isGenderZone(event.getX(), event.getY(), axisMax(event, MotionEvent.AXIS_X), axisMax(event, MotionEvent.AXIS_Y));
+    }
+
+    private static float axisMax(MotionEvent event, int axis) {
+        InputDevice device = event.getDevice();
+        if (device == null) return 0f;
+        InputDevice.MotionRange range = device.getMotionRange(axis, event.getSource());
+        if (range == null) range = device.getMotionRange(axis);
+        return range == null ? 0f : range.getMax();
+    }
+
     static boolean isReleaseReset(float x, float y, float startX, float startY) {
         return x <= 1f && y <= 1f && (startX > 1f || startY > 1f);
     }
 
     static VolumeKeyInterpreter.Action classify(float dx, float dy, boolean moved) {
-        if (!moved) return VolumeKeyInterpreter.Action.UNDO;
+        return classify(dx, dy, moved, false);
+    }
+
+    // A tap in the lower-left of the pad toggles gender. A swipe from there still scores.
+    static VolumeKeyInterpreter.Action classify(float dx, float dy, boolean moved, boolean genderZone) {
+        if (!moved) return genderZone ? VolumeKeyInterpreter.Action.TOGGLE_GENDER : VolumeKeyInterpreter.Action.UNDO;
         if (Math.abs(dy) >= Math.abs(dx)) {
             return dy >= 0f
                     ? VolumeKeyInterpreter.Action.TEAM_A_PLUS
