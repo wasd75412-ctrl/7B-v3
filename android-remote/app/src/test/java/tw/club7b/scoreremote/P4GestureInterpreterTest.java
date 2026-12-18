@@ -65,4 +65,16 @@ public final class P4GestureInterpreterTest {
         assertFalse(P4GestureInterpreter.isOfficialStartKey("Consumer Control", KeyEvent.KEYCODE_VOLUME_DOWN));
         assertFalse(P4GestureInterpreter.isOfficialStartKey("Consumer Control", KeyEvent.KEYCODE_VOLUME_DOWN, false));
     }
+
+    @Test
+    public void lowerSidePlayKeyTogglesGenderAndLeavesTheOtherKeysAlone() {
+        assertTrue(P4GestureInterpreter.isGenderGroupingKey(KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE));
+        assertFalse(P4GestureInterpreter.isGenderGroupingKey(KeyEvent.KEYCODE_VOLUME_UP));
+        assertFalse(P4GestureInterpreter.isGenderGroupingKey(KeyEvent.KEYCODE_VOLUME_DOWN));
+        assertFalse(P4GestureInterpreter.isGenderGroupingKey(KeyEvent.KEYCODE_CAMERA));
+        assertFalse(P4GestureInterpreter.isGenderGroupingKey(KeyEvent.KEYCODE_HOME));
+        assertFalse(P4GestureInterpreter.isGenderGroupingKey(KeyEvent.KEYCODE_POWER));
+        assertFalse(P4GestureInterpreter.isGenderGroupingKey(KeyEvent.KEYCODE_MEDIA_NEXT));
+        assertFalse(P4GestureInterpreter.isOfficialStartKey("P4 Consumer Control", KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE));
+    }
 }

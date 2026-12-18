@@ -255,8 +255,19 @@ public final class LoopCameraActivity extends ComponentActivity {
             if (remoteScoreController == null) remoteScoreController = new BackgroundScoreController(this);
             remoteScoreController.startOfficialMatch((success, message) -> handler.post(() ->
                     Toast.makeText(LoopCameraActivity.this, message, Toast.LENGTH_SHORT).show()));
+        } else if (isP4GenderGroupingPress(event, namedP4)) {
+            if (remoteScoreController == null) remoteScoreController = new BackgroundScoreController(this);
+            remoteScoreController.toggleGenderGrouping((success, message) -> handler.post(() ->
+                    Toast.makeText(LoopCameraActivity.this, message, Toast.LENGTH_SHORT).show()));
         }
         return true;
+    }
+
+    private boolean isP4GenderGroupingPress(android.view.KeyEvent event, boolean namedP4) {
+        if (event.getAction() != android.view.KeyEvent.ACTION_DOWN || event.getRepeatCount() != 0) return false;
+        if (!P4GestureInterpreter.isGenderGroupingKey(event.getKeyCode())) return false;
+        if (namedP4) return true;
+        return !PhoneKeySource.isBuiltIn(event.getDevice()) && P4GestureInterpreter.p4Connected();
     }
 
     private boolean deliverP4Gesture(MotionEvent event) {

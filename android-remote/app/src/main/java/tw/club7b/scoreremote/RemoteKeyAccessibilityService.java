@@ -52,6 +52,8 @@ public final class RemoteKeyAccessibilityService extends AccessibilityService {
                 if (event.getAction() == KeyEvent.ACTION_DOWN && event.getRepeatCount() == 0
                         && (P4GestureInterpreter.isOfficialStartKey(name, event.getKeyCode()) || recoveredStart)) {
                     sendBackgroundOfficialStart();
+                } else if (isP4GenderGroupingPress(event, namedP4)) {
+                    sendBackgroundGenderGrouping();
                 }
                 return true;
             }
@@ -159,6 +161,25 @@ public final class RemoteKeyAccessibilityService extends AccessibilityService {
     private BackgroundScoreController scoreController() {
         if (scoreController == null) scoreController = new BackgroundScoreController(this);
         return scoreController;
+    }
+
+    private void sendBackgroundGenderGrouping() {
+        try {
+            scoreController().toggleGenderGrouping((success, message) -> keyHandler.post(() -> {
+                Toast.makeText(RemoteKeyAccessibilityService.this, message, Toast.LENGTH_SHORT).show();
+                vibrate(success ? 70L : 28L);
+            }));
+        } catch (RuntimeException error) {
+            Toast.makeText(this, "無法連接計分模式", Toast.LENGTH_SHORT).show();
+            vibrate(28L);
+        }
+    }
+
+    private boolean isP4GenderGroupingPress(KeyEvent event, boolean namedP4) {
+        if (event.getAction() != KeyEvent.ACTION_DOWN || event.getRepeatCount() != 0) return false;
+        if (!P4GestureInterpreter.isGenderGroupingKey(event.getKeyCode())) return false;
+        if (namedP4) return true;
+        return !PhoneKeySource.isBuiltIn(event.getDevice()) && P4GestureInterpreter.p4Connected();
     }
 
     private void sendBackgroundOfficialStart() {

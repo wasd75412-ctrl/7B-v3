@@ -43,6 +43,20 @@ final class BackgroundScoreController {
         sendShuttleCommand(VolumeKeyInterpreter.Action.RETURN_SHUTTLE, "已加回 1 顆球", callback);
     }
 
+    private long lastGenderToggleAt = Long.MIN_VALUE;
+
+    void toggleGenderGrouping(FullscreenCallback callback) {
+        long now = SystemClock.uptimeMillis();
+        if (now - lastGenderToggleAt < 400L) {
+            if (callback != null) callback.onComplete(true, "已切換性別分組");
+            return;
+        }
+        lastGenderToggleAt = now;
+        sendAction(new Request(VolumeKeyInterpreter.Action.TOGGLE_GENDER, (success, message, ignored) -> {
+            if (callback != null) callback.onComplete(success, success ? "已切換性別分組" : message);
+        }, System.currentTimeMillis(), now));
+    }
+
     private void sendShuttleCommand(VolumeKeyInterpreter.Action action, String successMessage, FullscreenCallback callback) {
         sendAction(new Request(action, (success, message, ignored) -> {
             if (callback != null) callback.onComplete(success, success ? successMessage : message);
@@ -452,6 +466,8 @@ private synchronized void clearStartRequest(String requestedMatchId) {
                 return "useShuttle";
             case RETURN_SHUTTLE:
                 return "returnShuttle";
+            case TOGGLE_GENDER:
+                return "toggleGender";
             default:
                 return "";
         }

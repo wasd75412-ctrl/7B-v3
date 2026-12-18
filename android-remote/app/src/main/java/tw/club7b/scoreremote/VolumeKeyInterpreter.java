@@ -10,7 +10,8 @@ final class VolumeKeyInterpreter {
         UNDO,
         USE_SHUTTLE,
         RETURN_SHUTTLE,
-        OFFICIAL_START
+        OFFICIAL_START,
+        TOGGLE_GENDER
     }
 
     private int activeKey = -1;
@@ -134,6 +135,7 @@ final class VolumeKeyInterpreter {
         }
     }
 }
+
 
 
 
