@@ -62,23 +62,23 @@ public final class P4GestureInterpreterTest {
         assertTrue(P4GestureInterpreter.isP4Name("P4"));
         assertTrue(P4GestureInterpreter.isP4Name("P4 Consumer Control"));
         assertFalse(P4GestureInterpreter.isP4Name("YUNTENG"));
-        assertTrue(P4GestureInterpreter.isOfficialStartKey("P4 Consumer Control", KeyEvent.KEYCODE_VOLUME_DOWN));
-        assertTrue(P4GestureInterpreter.isOfficialStartKey("P4 Consumer Control", KeyEvent.KEYCODE_VOLUME_UP));
+        assertFalse(P4GestureInterpreter.isOfficialStartKey("P4 Consumer Control", KeyEvent.KEYCODE_VOLUME_DOWN));
+        assertFalse(P4GestureInterpreter.isOfficialStartKey("P4 Consumer Control", KeyEvent.KEYCODE_VOLUME_UP));
         assertFalse(P4GestureInterpreter.isOfficialStartKey("P4 Consumer Control", KeyEvent.KEYCODE_POWER));
         assertFalse(P4GestureInterpreter.isOfficialStartKey("YUNTENG Consumer Control", KeyEvent.KEYCODE_VOLUME_DOWN));
         assertFalse(P4GestureInterpreter.isOfficialStartKey("YUNTENG Consumer Control", KeyEvent.KEYCODE_VOLUME_UP));
-        assertTrue(P4GestureInterpreter.isOfficialStartKey("Consumer Control", KeyEvent.KEYCODE_VOLUME_DOWN, true));
+        assertFalse(P4GestureInterpreter.isOfficialStartKey("Consumer Control", KeyEvent.KEYCODE_VOLUME_DOWN, true));
         assertFalse(P4GestureInterpreter.isOfficialStartKey("Consumer Control", KeyEvent.KEYCODE_VOLUME_DOWN));
         assertFalse(P4GestureInterpreter.isOfficialStartKey("Consumer Control", KeyEvent.KEYCODE_VOLUME_DOWN, false));
     }
 
     @Test
     public void lowerSideHomeKeyTogglesGenderAndLeavesTheOtherKeysAlone() {
-        assertTrue(P4GestureInterpreter.isGenderGroupingKey(KeyEvent.KEYCODE_HOME));
+        assertTrue(P4GestureInterpreter.isGenderGroupingKey(KeyEvent.KEYCODE_VOLUME_UP));
+        assertTrue(P4GestureInterpreter.isGenderGroupingKey(KeyEvent.KEYCODE_VOLUME_DOWN));
         assertFalse(P4GestureInterpreter.isRemoteHomePress(null));
+        assertFalse(P4GestureInterpreter.isGenderGroupingKey(KeyEvent.KEYCODE_HOME));
         assertFalse(P4GestureInterpreter.isGenderGroupingKey(KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE));
-        assertFalse(P4GestureInterpreter.isGenderGroupingKey(KeyEvent.KEYCODE_VOLUME_UP));
-        assertFalse(P4GestureInterpreter.isGenderGroupingKey(KeyEvent.KEYCODE_VOLUME_DOWN));
         assertFalse(P4GestureInterpreter.isGenderGroupingKey(KeyEvent.KEYCODE_CAMERA));
         assertFalse(P4GestureInterpreter.isGenderGroupingKey(KeyEvent.KEYCODE_POWER));
         assertFalse(P4GestureInterpreter.isGenderGroupingKey(KeyEvent.KEYCODE_MENU));

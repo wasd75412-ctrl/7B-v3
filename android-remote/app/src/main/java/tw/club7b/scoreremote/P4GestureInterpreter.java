@@ -33,25 +33,20 @@ final class P4GestureInterpreter {
         return normalized.equals("P4") || normalized.startsWith("P4 ");
     }
 
-    // P4 key 5 alternates between volume up and volume down on every press.
+    // The upper-left camera pill alternates volume keys. Samsung eats the lower Home pill.
     static boolean isOfficialStartKey(String deviceName, int keyCode) {
         return isOfficialStartKey(deviceName, keyCode, false);
     }
 
-    // After another phone steals the HID link, the consumer-control interface can return without
-    // the P4 name while the touchpad is still P4. Those volume keys are still the start button.
     static boolean isOfficialStartKey(String deviceName, int keyCode, boolean p4Connected) {
-        boolean volume = keyCode == KeyEvent.KEYCODE_VOLUME_DOWN || keyCode == KeyEvent.KEYCODE_VOLUME_UP;
-        if (!volume) return false;
-        return isP4Name(deviceName) || p4Connected;
+        return false;
     }
 
-    // The lower side key reports AC Home, not media play/pause.
     static boolean isGenderGroupingKey(int keyCode) {
-        return keyCode == KeyEvent.KEYCODE_HOME;
+        return keyCode == KeyEvent.KEYCODE_VOLUME_DOWN || keyCode == KeyEvent.KEYCODE_VOLUME_UP;
     }
 
-    // Samsung delivers this pill as Home and can hide the P4 device name.
+    // The camera pill can arrive without the P4 name. Phone volume keys stay out.
     static boolean isRemoteHomePress(KeyEvent event) {
         if (event == null || event.getAction() != KeyEvent.ACTION_DOWN || event.getRepeatCount() != 0) return false;
         if (!isGenderGroupingKey(event.getKeyCode()) || !p4Connected()) return false;
