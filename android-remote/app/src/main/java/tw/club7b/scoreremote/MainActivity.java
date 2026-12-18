@@ -392,18 +392,15 @@ public final class MainActivity extends Activity {
         if (event.getAction() == KeyEvent.ACTION_DOWN && event.getRepeatCount() == 0
                 && (P4GestureInterpreter.isOfficialStartKey(name, event.getKeyCode()) || recoveredStart)) {
             int held = p4Gestures.onHeldVolume(event.getKeyCode());
-            if (held >= 0) {
-                cancelP4Settle();
+            if (held >= 0) cancelP4Settle();
+            int burst = p4Gestures.classifyVolumeTap(event.getKeyCode(), SystemClock.uptimeMillis());
+            if (held == 1 || burst == 1) {
                 cancelPendingVolumeStart();
-                if (held == 1) sendRemoteGenderGroupingCommand();
+                sendRemoteGenderGroupingCommand();
+            } else if (burst < 0) {
+                scheduleVolumeStart();
             } else {
-                int burst = p4Gestures.classifyVolumeTap(event.getKeyCode(), SystemClock.uptimeMillis());
-                if (burst < 0) {
-                    scheduleVolumeStart();
-                } else {
-                    cancelPendingVolumeStart();
-                    if (burst == 1) sendRemoteGenderGroupingCommand();
-                }
+                cancelPendingVolumeStart();
             }
         } else if (isP4GenderGroupingPress(event, namedP4)) {
             sendRemoteGenderGroupingCommand();

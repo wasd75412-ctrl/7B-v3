@@ -10,8 +10,8 @@ final class P4GestureInterpreter {
     static final float SWIPE_SLOP_DP = 56f;
 
     private static final long DUPLICATE_ACTION_MS = 150L;
-    static final long VOLUME_BURST_MS = 550L;
-    static final long VOLUME_CLICK_MS = 420L;
+    static final long VOLUME_BURST_MS = 900L;
+    static final long VOLUME_CLICK_MS = 700L;
 
     private boolean tracking;
     private boolean touched;
