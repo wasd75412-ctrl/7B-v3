@@ -414,6 +414,9 @@ private synchronized void clearStartRequest(String requestedMatchId) {
         // Only the Firestore copy can carry the link send time, which splits a late press into phone and network parts.
         command.put("handoffAt", handoffAt);
         if (direct) command.put("linkSentAt", System.currentTimeMillis());
+        if (request.action == VolumeKeyInterpreter.Action.TOGGLE_GENDER) {
+            remoteControl.getParent().getParent().update("rules.genderRemoteToggleId", id);
+        }
         remoteControl.getParent().document("score-" + id).set(command)
                 .addOnSuccessListener(ignored -> feedback.report(true, "已送出遙控器指令"))
                 .addOnFailureListener(error -> feedback.report(false, errorMessage(error)));

@@ -16,6 +16,28 @@ export function keepGenderGroupingDuringMatch(localRules,incomingRules,{host=fal
   return {...incoming,genderGroupingEnabled:false,genderGroupingOffDate:String(localRules?.genderGroupingOffDate||dateKey)};
 }
 
+// The scoreboard applies a new id from the room document. The first id only arms the listener.
+export function applyGenderRemoteToggle(localRules,incomingRules,{dateKey='',seenId='',armed=false}={}){
+  const incoming={...(incomingRules||{})};
+  const id=String(incoming.genderRemoteToggleId||'');
+  if(!armed)return {rules:incoming,seenId:id,toggled:false};
+  if(!id||id===String(seenId||''))return {rules:incoming,seenId:id||String(seenId||''),toggled:false};
+  const active=genderGroupingActive(localRules,dateKey);
+  const epoch=Math.max(Number(localRules?.genderGroupingEpoch)||0,Number(incoming.genderGroupingEpoch)||0)+1;
+  return {
+    toggled:true,
+    seenId:id,
+    rules:{
+      ...incoming,
+      genderGroupingEnabled:!active,
+      genderGroupingOffDate:active?String(dateKey||''):'',
+      genderGroupingEpoch:epoch,
+      genderGroupingCommandId:id,
+      genderRemoteToggleId:id
+    }
+  };
+}
+
 function teammatePair(team=[]){
   return [team[0],team[1]].filter(Boolean);
 }
