@@ -220,7 +220,7 @@ public final class MainActivity extends Activity {
             if (action == VolumeKeyInterpreter.Action.NONE) return;
             deliverP4Action(action, settledAt);
         };
-        keyHandler.postDelayed(pendingP4Settle, 120L);
+        keyHandler.postDelayed(pendingP4Settle, P4GestureInterpreter.settleDelay(p4Gestures.hasMoved()));
     }
 
     private void cancelP4Settle() {
@@ -390,7 +390,13 @@ public final class MainActivity extends Activity {
         if (!namedP4 && !recoveredStart) return false;
         if (event.getAction() == KeyEvent.ACTION_DOWN && event.getRepeatCount() == 0
                 && (P4GestureInterpreter.isOfficialStartKey(name, event.getKeyCode()) || recoveredStart)) {
-            sendRemoteOfficialStartCommand();
+            int held = p4Gestures.onHeldVolume(event.getKeyCode());
+            if (held >= 0) {
+                cancelP4Settle();
+                if (held == 1) sendRemoteGenderGroupingCommand();
+            } else {
+                sendRemoteOfficialStartCommand();
+            }
         } else if (isP4GenderGroupingPress(event, namedP4)) {
             sendRemoteGenderGroupingCommand();
         }

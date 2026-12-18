@@ -252,9 +252,21 @@ public final class LoopCameraActivity extends ComponentActivity {
         if (!namedP4 && !recoveredStart) return false;
         if (event.getAction() == android.view.KeyEvent.ACTION_DOWN && event.getRepeatCount() == 0
                 && (P4GestureInterpreter.isOfficialStartKey(name, event.getKeyCode()) || recoveredStart)) {
-            if (remoteScoreController == null) remoteScoreController = new BackgroundScoreController(this);
-            remoteScoreController.startOfficialMatch((success, message) -> handler.post(() ->
-                    Toast.makeText(LoopCameraActivity.this, message, Toast.LENGTH_SHORT).show()));
+            int held = p4Gestures.onHeldVolume(event.getKeyCode());
+            if (held == 1) {
+                if (pendingP4Settle != null) handler.removeCallbacks(pendingP4Settle);
+                pendingP4Settle = null;
+                if (remoteScoreController == null) remoteScoreController = new BackgroundScoreController(this);
+                remoteScoreController.toggleGenderGrouping((success, message) -> handler.post(() ->
+                        Toast.makeText(LoopCameraActivity.this, message, Toast.LENGTH_SHORT).show()));
+            } else if (held < 0) {
+                if (remoteScoreController == null) remoteScoreController = new BackgroundScoreController(this);
+                remoteScoreController.startOfficialMatch((success, message) -> handler.post(() ->
+                        Toast.makeText(LoopCameraActivity.this, message, Toast.LENGTH_SHORT).show()));
+            } else if (pendingP4Settle != null) {
+                handler.removeCallbacks(pendingP4Settle);
+                pendingP4Settle = null;
+            }
         } else if (isP4GenderGroupingPress(event, namedP4)) {
             if (remoteScoreController == null) remoteScoreController = new BackgroundScoreController(this);
             remoteScoreController.toggleGenderGrouping((success, message) -> handler.post(() ->
@@ -286,7 +298,7 @@ public final class LoopCameraActivity extends ComponentActivity {
                 VolumeKeyInterpreter.Action settled = p4Gestures.finishTracking(settledAt);
                 if (settled != VolumeKeyInterpreter.Action.NONE) deliverP4Action(settled, settledAt);
             };
-            handler.postDelayed(pendingP4Settle, 120L);
+            handler.postDelayed(pendingP4Settle, P4GestureInterpreter.settleDelay(p4Gestures.hasMoved()));
         }
         return true;
     }
