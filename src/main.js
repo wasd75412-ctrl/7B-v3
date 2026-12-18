@@ -4117,6 +4117,7 @@ function updateGenderGroupingToggle(){
 function applyGenderGrouping(enabled){
   state.rules.genderGroupingEnabled=!!enabled;
   state.rules.genderGroupingOffDate=enabled?'':localDateKey();
+  state.rules.genderGroupingEpoch=(Number(state.rules.genderGroupingEpoch)||0)+1;
   const court=uniqueIds(state.court.filter(Boolean));
   if(enabled&&normalizeMatchFormat(state.matchFormat)!==MATCH_FORMAT_SINGLES&&court.length===4&&!matchInProgress(state.match)){
     const safe=teammateSafeLineup(court);

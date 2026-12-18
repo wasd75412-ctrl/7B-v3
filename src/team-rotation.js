@@ -2,11 +2,17 @@ export function genderGroupingActive(rules={},dateKey=''){
   return rules?.genderGroupingEnabled!==false||!dateKey||String(rules?.genderGroupingOffDate||'')!==dateKey;
 }
 
-// Lite sync skips room writes during an open match, so a later score snapshot can still say grouping is on.
-// Keep the host's in-match choice to turn it off until the room copy says the same thing.
+// Lite sync skips room writes during an open match, so an older snapshot can still have the previous choice.
+// A higher epoch wins. Equal epochs still keep an in-match off choice ahead of a snapshot that says on.
 export function keepGenderGroupingDuringMatch(localRules,incomingRules,{host=false,matchOpen=false,dateKey=''}={}){
   const incoming={...(incomingRules||{})};
-  if(!host||!matchOpen||genderGroupingActive(localRules,dateKey)||!genderGroupingActive(incoming,dateKey))return incoming;
+  if(!host||!matchOpen)return incoming;
+  const localEpoch=Number(localRules?.genderGroupingEpoch)||0,incomingEpoch=Number(incomingRules?.genderGroupingEpoch)||0;
+  if(incomingEpoch>localEpoch)return incoming;
+  if(localEpoch>incomingEpoch){
+    return {...incoming,genderGroupingEnabled:localRules?.genderGroupingEnabled!==false,genderGroupingOffDate:String(localRules?.genderGroupingOffDate||''),genderGroupingEpoch:localEpoch};
+  }
+  if(genderGroupingActive(localRules,dateKey)||!genderGroupingActive(incoming,dateKey))return incoming;
   return {...incoming,genderGroupingEnabled:false,genderGroupingOffDate:String(localRules?.genderGroupingOffDate||dateKey)};
 }
 

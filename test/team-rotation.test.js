@@ -89,6 +89,13 @@ test('keeps gender grouping off when a match snapshot still says it is on',()=>{
   assert.equal(kept.target,11);
   assert.equal(keepGenderGroupingDuringMatch(off,on,{host:true,matchOpen:false,dateKey:'2026-11-06'}).genderGroupingEnabled,true);
   assert.equal(keepGenderGroupingDuringMatch(on,off,{host:true,matchOpen:true,dateKey:'2026-11-06'}).genderGroupingEnabled,false);
+  const newerOn={genderGroupingEnabled:true,genderGroupingOffDate:'',genderGroupingEpoch:2,target:21};
+  const olderOff={...off,genderGroupingEpoch:1};
+  const keptOn=keepGenderGroupingDuringMatch(newerOn,olderOff,{host:true,matchOpen:true,dateKey:'2026-11-06'});
+  assert.equal(genderGroupingActive(keptOn,'2026-11-06'),true);
+  assert.equal(keptOn.target,11);
+  const followed=keepGenderGroupingDuringMatch(olderOff,newerOn,{host:true,matchOpen:true,dateKey:'2026-11-06'});
+  assert.equal(genderGroupingActive(followed,'2026-11-06'),true);
   assert.equal(keepGenderGroupingDuringMatch(off,on,{host:false,matchOpen:true,dateKey:'2026-11-06'}).genderGroupingEnabled,true);
 });
 
@@ -99,6 +106,7 @@ test('turning gender grouping off during a match is written immediately',()=>{
   assert.match(handler,/saveGenderGrouping\(\)/);
   assert.doesNotMatch(handler,/saveSoon\(\)/);
   assert.match(handler,/updatePriority\(\)/);
+  assert.match(handler,/genderGroupingEpoch/);
   assert.match(source,/function saveGenderGrouping\(\)\{if\(isHost&&roomRef\)void saveNow\(\)\.catch\(\(\)=>saveSoon\(\)\)\}/);
   assert.match(source,/next\.rules=keepGenderGroupingDuringMatch\(state\.rules,next\.rules,\{host:isHost,matchOpen:!!state\.match\?\.active&&state\.match\?\.winner==null,dateKey:localDateKey\(\)\}\)/);
   assert.match(source,/\$\('genderGrouping'\)\.onchange=\(\)=>applyGenderGrouping\(\$\('genderGrouping'\)\.value==='1'\)/);
