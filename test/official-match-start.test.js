@@ -9,14 +9,11 @@ const activity=readFileSync(new URL('../android-remote/app/src/main/java/tw/club
 const service=readFileSync(new URL('../android-remote/app/src/main/java/tw/club7b/scoreremote/RemoteKeyAccessibilityService.java',import.meta.url),'utf8');
 const controller=readFileSync(new URL('../android-remote/app/src/main/java/tw/club7b/scoreremote/BackgroundScoreController.java',import.meta.url),'utf8');
 
-test('P4 upper volume key toggles gender and no longer starts the match',()=>{
+test('P4 key 5 starts the match on both of its alternating volume keys',()=>{
   const p4=readFileSync(new URL('../android-remote/app/src/main/java/tw/club7b/scoreremote/P4GestureInterpreter.java',import.meta.url),'utf8');
   const startKey=p4.match(/static boolean isOfficialStartKey\(String deviceName, int keyCode, boolean p4Connected\)[\s\S]*?\n    }/)?.[0]||'';
-  assert.doesNotMatch(startKey,/KEYCODE_VOLUME_DOWN/);
-  assert.doesNotMatch(startKey,/KEYCODE_VOLUME_UP/);
-  const genderKey=p4.match(/static boolean isGenderGroupingKey\(int keyCode\)[\s\S]*?\n    }/)?.[0]||'';
-  assert.match(genderKey,/KEYCODE_VOLUME_DOWN/);
-  assert.match(genderKey,/KEYCODE_VOLUME_UP/);
+  assert.match(startKey,/KEYCODE_VOLUME_DOWN/);
+  assert.match(startKey,/KEYCODE_VOLUME_UP/);
 });
 
 test('new score screens wait for the explicit official start timestamp',()=>{
