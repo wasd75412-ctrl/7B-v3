@@ -22,7 +22,7 @@ test('shows one-shuttle controls in scoring and next-match result views plus das
   assert.match(main,/adjustCurrentSessionShuttle\(row,-1\)/);
   assert.match(main,/adjustCurrentSessionShuttle\(row,1\)/);
   assert.match(main,/adjustCurrentSessionShuttle\(tube,delta\)/);
-  assert.match(main,/if\(\(roomWriteScheduled\|\|pendingRoomWrites>0\)&&!snapshotHasPendingWrites\)\{applyQueuedGenderToggle\(s\.data\(\)\);updateSyncBadge\(\);return\}/);
+  assert.match(main,/if\(\(roomWriteScheduled\|\|pendingRoomWrites>0\)&&!snapshotHasPendingWrites\)\{applyQueuedGenderToggle\(s\.data\(\)\);adoptLiveGender\(s\.data\(\)\?\.rules\);updateSyncBadge\(\);return\}/);
   assert.match(main,/function returnOneShuttle\(/);
   assert.match(main,/if\(!confirm\(message\)\)return;\s*shuttleClickGuard\.arm\(\);\s*state\.shuttleLegacyActiveTubeId='';\s*state\.shuttleTubes=activateShuttleTube\(tubes,pending\.id,/);
   assert.match(main,/all\('\[data-finish-shuttle-tube\]'\)\.forEach\(button=>button\.onclick=freshShuttleClick\(\(\)=>\{/);

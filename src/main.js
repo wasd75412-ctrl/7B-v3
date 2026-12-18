@@ -2179,14 +2179,14 @@ async function connectRoom(id){
     const isCurrentRoom=()=>roomId===id;
     unsubscribe=resilientSnapshot(roomRef,{includeMetadataChanges:true},s=>{
       if(!s.exists())return;
-      if(s.metadata.fromCache&&(roomServerReady||requestedAndroidRemote)){if(!requestedAndroidRemote)applyQueuedGenderToggle(s.data());return}
+      if(s.metadata.fromCache&&(roomServerReady||requestedAndroidRemote)){if(!requestedAndroidRemote){applyQueuedGenderToggle(s.data());adoptLiveGender(s.data()?.rules)}return}
       if(!s.metadata.fromCache){roomServerReady=true;chatClaimCheckedOnServer=true;noteFirestoreServerActivity(false)}
       if(!s.metadata.fromCache&&!s.metadata.hasPendingWrites&&roomMatchFallbackTimer)flushRoomMatchFallback();
       lastRoomSnapshotData=s.data();
       noteHostCloudSnapshot(s);
       roomSnapshotFromCache=!!s.metadata.fromCache;
       snapshotHasPendingWrites=!!s.metadata.hasPendingWrites;
-      if((roomWriteScheduled||pendingRoomWrites>0)&&!snapshotHasPendingWrites){applyQueuedGenderToggle(s.data());updateSyncBadge();return}
+      if((roomWriteScheduled||pendingRoomWrites>0)&&!snapshotHasPendingWrites){applyQueuedGenderToggle(s.data());adoptLiveGender(s.data()?.rules);updateSyncBadge();return}
       const promoted=adoptClaimedPlayerAdmin(lastRoomSnapshotData,id);
       applyState(lastRoomSnapshotData);
       if(promoted){
@@ -2207,7 +2207,7 @@ async function connectRoom(id){
       liveScoreConnecting=false;liveScoreAvailable=true;
       liveScoreSnapshotFromCache=!!snapshot.metadata.fromCache;
       liveScoreHasPendingWrites=!!snapshot.metadata.hasPendingWrites;
-      if(liveScoreSnapshotFromCache&&(liveServerReady||requestedAndroidRemote)){updateSyncBadge();return}
+      if(liveScoreSnapshotFromCache&&(liveServerReady||requestedAndroidRemote)){if(snapshot.exists())adoptLiveGender(snapshot.data());updateSyncBadge();return}
       if(!liveScoreSnapshotFromCache){liveServerReady=true;noteFirestoreServerActivity(false)}
       if(!snapshot.exists()){
         liveScoreReady=false;
@@ -2363,6 +2363,20 @@ function scheduleAndroidRemoteRender(full=false){
     applying=true;if(fullRender)renderAll();else renderAndroidRemote();applying=false;
   });
 }
+function adoptLiveGender(data){
+  if(!isHost||requestedAndroidRemote||!state.rules||!data)return false;
+  const genderEpoch=Number(data.genderGroupingEpoch)||0;
+  if(genderEpoch<1||genderEpoch<(Number(state.rules.genderGroupingEpoch)||0))return false;
+  const enabled=data.genderGroupingEnabled!==false;
+  const offDate=String(data.genderGroupingOffDate||'');
+  const same=(state.rules.genderGroupingEnabled!==false)===enabled&&String(state.rules.genderGroupingOffDate||'')===offDate&&(Number(state.rules.genderGroupingEpoch)||0)===genderEpoch;
+  state.rules.genderGroupingEnabled=enabled;
+  state.rules.genderGroupingOffDate=offDate;
+  state.rules.genderGroupingEpoch=genderEpoch;
+  if(data.genderGroupingCommandId)state.rules.genderGroupingCommandId=String(data.genderGroupingCommandId);
+  if(!same&&typeof updateGenderGroupingToggle==='function')updateGenderGroupingToggle();
+  return !same;
+}
 function applyLiveScoreState(data,{announce=true}={}){
   const genderEpoch=Number(data?.genderGroupingEpoch)||0;
   if(state.rules&&genderEpoch>=1&&genderEpoch>=(Number(state.rules.genderGroupingEpoch)||0)){
@@ -2370,6 +2384,7 @@ function applyLiveScoreState(data,{announce=true}={}){
     state.rules.genderGroupingOffDate=String(data.genderGroupingOffDate||'');
     state.rules.genderGroupingEpoch=genderEpoch;
     if(data.genderGroupingCommandId)state.rules.genderGroupingCommandId=String(data.genderGroupingCommandId);
+    if(typeof updateGenderGroupingToggle==='function')updateGenderGroupingToggle();
   }
   const before=matchScoreSignature(),beforeMatch=state.match,match=keepOfficialStart(beforeMatch,decodeLiveMatch(data,beforeMatch));
   if(!canApplyMatch(match))return false;
@@ -4214,12 +4229,14 @@ function updateGenderGroupingToggle(){
   const center=document.querySelector('#scoreView .score-center');
   if(center)center.dataset.gender=enabled?'on':'off';
   const live=$('scoreGenderLive');
+  const bindLive=node=>{if(node)node.onclick=event=>{event.stopPropagation();toggleGenderGrouping()};};
   if(live&&live.textContent!==label){
     const next=document.createElement('b');
     next.id='scoreGenderLive';
     next.textContent=label;
+    bindLive(next);
     live.replaceWith(next);
-  }else if(live)live.textContent=label;
+  }else if(live){live.textContent=label;bindLive(live)}
   for(const id of ['scoreGenderGrouping','resultGenderGrouping']){
     const button=$(id);
     if(!button)continue;
