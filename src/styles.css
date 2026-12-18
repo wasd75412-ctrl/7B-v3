@@ -615,13 +615,15 @@ html.brand-font-fallback .brand-copy .brand-mark h1{
 .score-view.immersive-mode #scoreGenderGrouping{
   position:fixed;
   bottom:calc(10px + env(safe-area-inset-bottom));
-  left:50%;
+  left:0;
+  right:0;
   z-index:130;
   display:inline-flex;
   align-items:center;
   justify-content:center;
-  width:auto;
+  width:max-content;
   min-width:84px;
+  margin-inline:auto;
   pointer-events:auto;
   height:46px;
   padding:0 14px;
@@ -629,12 +631,12 @@ html.brand-font-fallback .brand-copy .brand-mark h1{
   font-size:18px;
   font-weight:900;
   line-height:1;
-  transform:translateX(-50%);
+  transform:none;
   border-color:rgba(255,255,255,.36);
   background:rgba(12,18,24,.64);
   box-shadow:0 6px 18px rgba(0,0,0,.28);
-  backdrop-filter:blur(8px);
-  -webkit-backdrop-filter:blur(8px);
+  backdrop-filter:none;
+  -webkit-backdrop-filter:none;
 }
 .score-view.immersive-mode #scoreGenderGrouping[aria-pressed="true"],
 .score-view.immersive-mode #scoreGenderGrouping.gender-on{
