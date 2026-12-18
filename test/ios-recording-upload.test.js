@@ -10,6 +10,7 @@ const account = read('ios-score-recorder/Sources/YouTubeAccount.swift');
 const uploader = read('ios-score-recorder/Sources/YouTubeUploader.swift');
 const queue = read('ios-score-recorder/Sources/RecordingUploadQueue.swift');
 const recorder = read('ios-score-recorder/Sources/MatchRecorder.swift');
+const burner = read('ios-score-recorder/Sources/ScoreBurner.swift');
 const root = read('ios-score-recorder/Sources/SevenBScoreRecorderApp.swift');
 
 test('iPhone timeline uses the same game chapters as the console upload', () => {
@@ -49,9 +50,22 @@ test('iPhone uploads today\'s clip to the unlisted 7B playlist on Wi-Fi', () => 
   assert.match(account, /883534015507-sjm09ds6ejoqmtld65apceeg701d0jq8.apps.googleusercontent.com/);
   assert.match(read('ios-score-recorder/Sources/Info.plist'), /com.googleusercontent.apps.883534015507-sjm09ds6ejoqmtld65apceeg701d0jq8/);
   assert.match(read('ios-score-recorder/project.yml'), /com.googleusercontent.apps.883534015507-sjm09ds6ejoqmtld65apceeg701d0jq8/);
-  for (const source of [timeline, history, network, account, uploader, queue, recorder]) {
+  for (const source of [timeline, history, network, account, uploader, queue, recorder, burner]) {
     assert.doesNotMatch(source, /(?<!\.)\basync\b|\bawait\b|@MainActor/);
   }
 });
 
 
+
+test('iPhone save keeps the camera bitrate and draws a smaller scoreboard', () => {
+  assert.match(recorder, /hd1920x1080/);
+  assert.match(burner, /estimatedDataRate/);
+  assert.match(burner, /AVAssetWriter/);
+  assert.match(burner, /expectsMediaDataInRealTime = false/);
+  assert.match(burner, /canvas\.width \* 0\.24/);
+  assert.match(burner, /saveGState/);
+  assert.match(burner, /clip\(to: rect\)/);
+  assert.match(burner, /restoreGState/);
+  assert.doesNotMatch(burner, /AVAssetExportPresetHighestQuality/);
+  assert.doesNotMatch(burner, /AVVideoCompositionCoreAnimationTool/);
+});
