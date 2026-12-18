@@ -75,6 +75,7 @@ public final class P4GestureInterpreterTest {
     @Test
     public void lowerSideHomeKeyTogglesGenderAndLeavesTheOtherKeysAlone() {
         assertTrue(P4GestureInterpreter.isGenderGroupingKey(KeyEvent.KEYCODE_HOME));
+        assertFalse(P4GestureInterpreter.isRemoteHomePress(null));
         assertFalse(P4GestureInterpreter.isGenderGroupingKey(KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE));
         assertFalse(P4GestureInterpreter.isGenderGroupingKey(KeyEvent.KEYCODE_VOLUME_UP));
         assertFalse(P4GestureInterpreter.isGenderGroupingKey(KeyEvent.KEYCODE_VOLUME_DOWN));

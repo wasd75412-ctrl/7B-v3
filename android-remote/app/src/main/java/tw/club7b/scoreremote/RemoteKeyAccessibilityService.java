@@ -41,6 +41,10 @@ public final class RemoteKeyAccessibilityService extends AccessibilityService {
 
     @Override
     protected boolean onKeyEvent(KeyEvent event) {
+        if (P4GestureInterpreter.isRemoteHomePress(event)) {
+            if (!RemoteKeyRelay.dispatch(event)) sendBackgroundGenderGrouping();
+            return true;
+        }
         if (event != null && event.getDevice() != null) {
             String name = event.getDevice().getName();
             boolean namedP4 = P4GestureInterpreter.isP4Name(name);

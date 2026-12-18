@@ -51,6 +51,14 @@ final class P4GestureInterpreter {
         return keyCode == KeyEvent.KEYCODE_HOME;
     }
 
+    // Samsung delivers this pill as Home and can hide the P4 device name.
+    static boolean isRemoteHomePress(KeyEvent event) {
+        if (event == null || event.getAction() != KeyEvent.ACTION_DOWN || event.getRepeatCount() != 0) return false;
+        if (!isGenderGroupingKey(event.getKeyCode()) || !p4Connected()) return false;
+        android.view.InputDevice device = event.getDevice();
+        return device == null || !PhoneKeySource.isBuiltIn(device);
+    }
+
     static boolean p4Connected() {
         try {
             int[] ids = android.view.InputDevice.getDeviceIds();

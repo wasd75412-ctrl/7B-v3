@@ -377,6 +377,10 @@ public final class MainActivity extends Activity {
     }
 
     private boolean consumeP4Key(KeyEvent event) {
+        if (P4GestureInterpreter.isRemoteHomePress(event)) {
+            sendRemoteGenderGroupingCommand();
+            return true;
+        }
         if (event == null || event.getDevice() == null) return false;
         String name = event.getDevice().getName();
         boolean namedP4 = P4GestureInterpreter.isP4Name(name);
