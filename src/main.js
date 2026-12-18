@@ -2536,6 +2536,7 @@ function handleRemoteActionCommand(data,{initial=false,skipAge=false}={}){
   if(!id||seenRemoteActionIds.has(id))return false;
   rememberSeenRemoteActionId(id);lastRemoteActionCommandId=id;
   if(!ownsScoring(state.match,scoreDeviceId))return false;
+  if(action==='toggleGender')return applyRemoteGenderGrouping(command,{initial,skipAge});
   const staleForCurrentMatch=!initial&&isStaleMatchPressForCurrentMatch({command,currentMatch:state.match});
   if(!staleForCurrentMatch&&!shouldAcceptRemoteCommand({command,currentMatch:state.match,initial,skipAge})){
     if(initial||requestedAndroidRemote||!isHost||$('scoreView').classList.contains('hidden')||!isReplacedMatchPreStartPress(command,action))return false;
@@ -4132,6 +4133,16 @@ function applyGenderGrouping(enabled){
   }
   updateGenderGroupingToggle();
   saveGenderGrouping();
+}
+function applyRemoteGenderGrouping(command,{initial=false,skipAge=false}={}){
+  if(initial||requestedAndroidRemote||!isHost)return false;
+  if(!skipAge){
+    const pressed=timestampMillis(command?.clientCreatedAt)||timestampMillis(command?.createdAt);
+    if(!Number.isFinite(pressed)||pressed<Date.now()-REMOTE_COMMAND_MAX_AGE_MS||pressed>Date.now()+180000)return false;
+  }
+  toggleGenderGrouping();
+  showScoreRemoteIndicator(genderGroupingActive(state.rules,localDateKey())?'性別開':'性別關',{duration:1200});
+  return true;
 }
 function toggleGenderGrouping(){if(!isHost)return;applyGenderGrouping(!genderGroupingActive(state.rules,localDateKey()))}
 $('genderGrouping').onchange=()=>applyGenderGrouping($('genderGrouping').value==='1');

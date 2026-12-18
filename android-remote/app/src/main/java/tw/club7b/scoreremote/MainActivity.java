@@ -381,8 +381,17 @@ public final class MainActivity extends Activity {
         if (event.getAction() == KeyEvent.ACTION_DOWN && event.getRepeatCount() == 0
                 && (P4GestureInterpreter.isOfficialStartKey(name, event.getKeyCode()) || recoveredStart)) {
             sendRemoteOfficialStartCommand();
+        } else if (isP4GenderGroupingPress(event, namedP4)) {
+            sendRemoteGenderGroupingCommand();
         }
         return true;
+    }
+
+    private boolean isP4GenderGroupingPress(KeyEvent event, boolean namedP4) {
+        if (event.getAction() != KeyEvent.ACTION_DOWN || event.getRepeatCount() != 0) return false;
+        if (!P4GestureInterpreter.isGenderGroupingKey(event.getKeyCode())) return false;
+        if (namedP4) return true;
+        return !PhoneKeySource.isBuiltIn(event.getDevice()) && P4GestureInterpreter.p4Connected();
     }
 
     private void sendRemoteOfficialStartCommand() {
@@ -390,6 +399,13 @@ public final class MainActivity extends Activity {
             backgroundScoreController = new BackgroundScoreController(this);
         }
         backgroundScoreController.startOfficialMatch((success, message) -> keyHandler.post(() -> {
+            Toast.makeText(MainActivity.this, message, Toast.LENGTH_SHORT).show();
+            vibrate(success ? 70L : 28L);
+        }));
+    }
+
+    private void sendRemoteGenderGroupingCommand() {
+        scoreController().toggleGenderGrouping((success, message) -> keyHandler.post(() -> {
             Toast.makeText(MainActivity.this, message, Toast.LENGTH_SHORT).show();
             vibrate(success ? 70L : 28L);
         }));

@@ -103,6 +103,8 @@ test('turning gender grouping off during a match is written immediately',()=>{
   assert.match(source,/next\.rules=keepGenderGroupingDuringMatch\(state\.rules,next\.rules,\{host:isHost,matchOpen:!!state\.match\?\.active&&state\.match\?\.winner==null,dateKey:localDateKey\(\)\}\)/);
   assert.match(source,/\$\('genderGrouping'\)\.onchange=\(\)=>applyGenderGrouping\(\$\('genderGrouping'\)\.value==='1'\)/);
   assert.match(source,/function toggleGenderGrouping\(\)\{if\(!isHost\)return;applyGenderGrouping\(!genderGroupingActive\(state\.rules,localDateKey\(\)\)\)\}/);
+  assert.match(source,/if\(action==='toggleGender'\)return applyRemoteGenderGrouping\(command,\{initial,skipAge\}\)/);
+  assert.match(source,/function applyRemoteGenderGrouping[\s\S]*?toggleGenderGrouping\(\)/);
   assert.match(source,/\$\('scoreGenderGrouping'\)\.onclick=toggleGenderGrouping;\r?\n\$\('resultGenderGrouping'\)\.onclick=toggleGenderGrouping;/);
   assert.match(html,/id="scoreGenderGrouping"[^>]*aria-pressed="true"[^>]*>性別開<\/button>/);
   assert.match(html,/id="resultGenderGrouping"[^>]*aria-pressed="true"[^>]*>性別開<\/button><button id="shuffleNext"/);
