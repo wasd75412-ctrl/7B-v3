@@ -2535,8 +2535,8 @@ function handleRemoteActionCommand(data,{initial=false,skipAge=false}={}){
   const command=data?.remoteActionCommand||{},id=String(command.id||''),action=String(command.action||'');
   if(!id||seenRemoteActionIds.has(id))return false;
   rememberSeenRemoteActionId(id);lastRemoteActionCommandId=id;
+  if(action==='toggleGender'){if(!hostCanApplyGenderToggle())return false;return applyRemoteGenderGrouping(command,{initial,skipAge})}
   if(!ownsScoring(state.match,scoreDeviceId))return false;
-  if(action==='toggleGender')return applyRemoteGenderGrouping(command,{initial,skipAge});
   const staleForCurrentMatch=!initial&&isStaleMatchPressForCurrentMatch({command,currentMatch:state.match});
   if(!staleForCurrentMatch&&!shouldAcceptRemoteCommand({command,currentMatch:state.match,initial,skipAge})){
     if(initial||requestedAndroidRemote||!isHost||$('scoreView').classList.contains('hidden')||!isReplacedMatchPreStartPress(command,action))return false;
@@ -3413,7 +3413,36 @@ function forgetArchivedMatches(matchIds){
 }
 // Lite sync skips room writes during an open match, so deletions must bypass saveSoon or a reload restores them.
 function saveHistoryDeletion(){if(isHost&&roomRef)void saveNow().catch(()=>saveSoon())}
-function saveGenderGrouping(){if(isHost&&roomRef)void saveNow().catch(()=>saveSoon())}
+function saveGenderGrouping(attempt=0){
+  if(!isHost||!roomRef||attempt>8)return;
+  if(applying){setTimeout(()=>saveGenderGrouping(attempt+1),40);return}
+  const commandId=String(state.rules.genderGroupingCommandId||'');
+  const enabled=state.rules.genderGroupingEnabled!==false;
+  const offDate=String(state.rules.genderGroupingOffDate||'');
+  const epoch=Number(state.rules.genderGroupingEpoch)||0;
+  persistHostSnapshot();
+  pendingRoomWrites++;updateSyncBadge();
+  runTransaction(db,async tx=>{
+    const snap=await tx.get(roomRef);
+    const remote=snap.exists()&&snap.data()?.rules&&typeof snap.data().rules==='object'?{...snap.data().rules}:{};
+    if(commandId&&remote.genderGroupingCommandId===commandId)return remote;
+    const next={...remote,genderGroupingEnabled:enabled,genderGroupingOffDate:offDate,genderGroupingEpoch:epoch};
+    if(commandId)next.genderGroupingCommandId=commandId;
+    tx.set(roomRef,{rules:next,updatedAt:serverTimestamp()},{merge:true});
+    return null;
+  }).then(adopted=>{
+    pendingRoomWrites=Math.max(0,pendingRoomWrites-1);updateSyncBadge();
+    if(!adopted)return;
+    state.rules.genderGroupingEnabled=adopted.genderGroupingEnabled!==false;
+    state.rules.genderGroupingOffDate=String(adopted.genderGroupingOffDate||'');
+    state.rules.genderGroupingEpoch=Number(adopted.genderGroupingEpoch)||0;
+    if(adopted.genderGroupingCommandId)state.rules.genderGroupingCommandId=String(adopted.genderGroupingCommandId);
+    updateGenderGroupingToggle();
+  }).catch(()=>{
+    pendingRoomWrites=Math.max(0,pendingRoomWrites-1);updateSyncBadge();
+    setTimeout(()=>saveGenderGrouping(attempt+1),400);
+  });
+}
 function deleteHistoryRecord(index){if(!isHost)return;const h=state.history[index];if(!h)return;const title=`${(h.teams?.[0]||[]).map(pname).join('／')} ${h.scores?.[0]??0}：${h.scores?.[1]??0} ${(h.teams?.[1]||[]).map(pname).join('／')}`;if(!confirm(`確定刪除這筆比賽紀錄？\n\n${title}\n${h.time||''}`))return;forgetArchivedMatches([h.matchId]);state.history.splice(index,1);renderAll();saveHistoryDeletion();if(roomId&&h.matchId)void deleteArchivedMatches([h.matchId]).catch(error=>console.warn('封存戰績刪除失敗',error))}
 function deleteHistoryDate(dateKey){
   if(!isHost)return;
@@ -4105,13 +4134,24 @@ function updateGenderGroupingToggle(){
   if(select)select.value=enabled?'1':'0';
   const label=enabled?'性別開':'性別關';
   const action=enabled?'關閉性別分組':'開啟性別分組';
+  const view=$('scoreView');
+  const fullscreen=!!(document.fullscreenElement||document.webkitFullscreenElement)||!!view?.classList.contains('immersive-mode');
   for(const id of ['scoreGenderGrouping','resultGenderGrouping']){
     const button=$(id);
     if(!button)continue;
+    button.classList.toggle('gender-on',enabled);
     button.setAttribute('aria-pressed',enabled?'true':'false');
     button.setAttribute('aria-label',action);
     button.title=action;
     button.textContent=label;
+    if(id==='scoreGenderGrouping'&&fullscreen){
+      button.style.color=enabled?'#17120e':'#fff';
+      button.style.backgroundColor=enabled?'#ffe14f':'rgba(12,18,24,.72)';
+    }else{
+      button.style.removeProperty('color');
+      button.style.removeProperty('background-color');
+    }
+    if(button.isConnected)void button.offsetWidth;
   }
 }
 function applyGenderGrouping(enabled){
@@ -4133,19 +4173,28 @@ function applyGenderGrouping(enabled){
     }
   }
   updateGenderGroupingToggle();
+  requestAnimationFrame(()=>updateGenderGroupingToggle());
   saveGenderGrouping();
 }
+function hostCanApplyGenderToggle(){
+  if(!isHost||requestedAndroidRemote)return false;
+  const showing=!$('scoreView').classList.contains('hidden')||!$('resultModal').classList.contains('hidden');
+  return showing||ownsScoring(state.match,scoreDeviceId);
+}
 function applyRemoteGenderGrouping(command,{initial=false,skipAge=false}={}){
-  if(initial||requestedAndroidRemote||!isHost)return false;
+  if(initial||requestedAndroidRemote||!isHost||!hostCanApplyGenderToggle())return false;
   if(!skipAge){
     const pressed=timestampMillis(command?.clientCreatedAt)||timestampMillis(command?.createdAt);
     if(!Number.isFinite(pressed)||pressed<Date.now()-REMOTE_COMMAND_MAX_AGE_MS||pressed>Date.now()+180000)return false;
   }
-  toggleGenderGrouping();
-  showScoreRemoteIndicator(genderGroupingActive(state.rules,localDateKey())?'性別開':'性別關',{duration:1200});
+  const commandId=String(command?.id||'');
+  const label=()=>genderGroupingActive(state.rules,localDateKey())?'性別開':'性別關';
+  if(commandId&&state.rules.genderGroupingCommandId===commandId){updateGenderGroupingToggle();showScoreRemoteIndicator(label(),{duration:1200});return true}
+  toggleGenderGrouping(commandId);
+  showScoreRemoteIndicator(label(),{duration:1200});
   return true;
 }
-function toggleGenderGrouping(){if(!isHost)return;applyGenderGrouping(!genderGroupingActive(state.rules,localDateKey()))}
+function toggleGenderGrouping(commandId=''){if(!isHost)return;if(commandId)state.rules.genderGroupingCommandId=commandId;applyGenderGrouping(!genderGroupingActive(state.rules,localDateKey()))}
 $('genderGrouping').onchange=()=>applyGenderGrouping($('genderGrouping').value==='1');
 $('scoreGenderGrouping').onclick=toggleGenderGrouping;
 $('resultGenderGrouping').onclick=toggleGenderGrouping;
@@ -4504,8 +4553,17 @@ async function toggleScoreFullscreen(){
   return enterScoreFullscreen()
 }
 if(fullscreenScoreBtn)fullscreenScoreBtn.onclick=toggleScoreFullscreen;
-document.addEventListener('fullscreenchange',()=>{updateFullscreenButton();if(isScoreFullscreen())void syncAppWakeLock(true)});
-document.addEventListener('webkitfullscreenchange',()=>{updateFullscreenButton();if(isScoreFullscreen())void syncAppWakeLock(true)});
+let nativeScoreFullscreen=false;
+function syncScoreFullscreenChrome(){
+  const active=currentFullscreenElement()===fullscreenScoreView;
+  if(active){nativeScoreFullscreen=true;fullscreenScoreView.classList.add('immersive-mode')}
+  else if(nativeScoreFullscreen){nativeScoreFullscreen=false;fullscreenScoreView?.classList.remove('immersive-mode')}
+  updateFullscreenButton();
+  updateGenderGroupingToggle();
+  if(isScoreFullscreen())void syncAppWakeLock(true);
+}
+document.addEventListener('fullscreenchange',syncScoreFullscreenChrome);
+document.addEventListener('webkitfullscreenchange',syncScoreFullscreenChrome);
 const exitScoreBtn=$('exitScore');if(exitScoreBtn)exitScoreBtn.addEventListener('click',exitScoreFullscreen);
 
 window.bcmMarkBooted?.();

@@ -597,7 +597,9 @@ html.brand-font-fallback .brand-copy .brand-mark h1{
 #scoreGenderGrouping,
 #resultGenderGrouping{white-space:nowrap}
 #scoreGenderGrouping[aria-pressed="true"],
-#resultModal #resultGenderGrouping[aria-pressed="true"]{
+#scoreGenderGrouping.gender-on,
+#resultModal #resultGenderGrouping[aria-pressed="true"],
+#resultModal #resultGenderGrouping.gender-on{
   color:#17120e;
   border-color:#fff18b;
   background:#ffe14f;
@@ -614,12 +616,13 @@ html.brand-font-fallback .brand-copy .brand-mark h1{
   position:fixed;
   bottom:calc(10px + env(safe-area-inset-bottom));
   left:50%;
-  z-index:80;
+  z-index:130;
   display:inline-flex;
   align-items:center;
   justify-content:center;
   width:auto;
   min-width:84px;
+  pointer-events:auto;
   height:46px;
   padding:0 14px;
   color:#fff;
@@ -633,7 +636,8 @@ html.brand-font-fallback .brand-copy .brand-mark h1{
   backdrop-filter:blur(8px);
   -webkit-backdrop-filter:blur(8px);
 }
-.score-view.immersive-mode #scoreGenderGrouping[aria-pressed="true"]{
+.score-view.immersive-mode #scoreGenderGrouping[aria-pressed="true"],
+.score-view.immersive-mode #scoreGenderGrouping.gender-on{
   color:#17120e;
   border-color:#fff18b;
   background:#ffe14f;

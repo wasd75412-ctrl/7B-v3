@@ -142,7 +142,7 @@ test('the page in view takes over its browser scoring from every live score upda
 
 test('other admin devices ignore remote commands while another device is scoring',()=>{
   const main=readFileSync(new URL('../src/main.js',import.meta.url),'utf8');
-  assert.match(main,/rememberSeenRemoteActionId\(id\);lastRemoteActionCommandId=id;\s*if\(!ownsScoring\(state\.match,scoreDeviceId\)\)return false;/);
+  assert.match(main,/rememberSeenRemoteActionId\(id\);lastRemoteActionCommandId=id;\s*if\(action==='toggleGender'\)\{if\(!hostCanApplyGenderToggle\(\)\)return false;return applyRemoteGenderGrouping\(command,\{initial,skipAge\}\)\}\s*if\(!ownsScoring\(state\.match,scoreDeviceId\)\)return false;/);
   assert.match(main,/function handleRemoteOfficialStartCommand[\s\S]*?if\(started&&ownsScoring\(state\.match,scoreDeviceId\)&&/);
   assert.match(main,/function handleRemoteNextMatchCommand[\s\S]*?!ownsScoring\(state\.match,scoreDeviceId\)[\s\S]*?startNextFromRemote\(\)/);
   assert.match(main,/function handleRemoteUndoFinishedCommand[\s\S]*?!ownsScoring\(state\.match,scoreDeviceId\)[\s\S]*?performScoreRemoteAction\('undo'/);
