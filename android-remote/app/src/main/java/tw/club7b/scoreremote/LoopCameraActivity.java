@@ -280,16 +280,15 @@ public final class LoopCameraActivity extends ComponentActivity {
             if (held >= 0) {
                 if (pendingP4Settle != null) handler.removeCallbacks(pendingP4Settle);
                 pendingP4Settle = null;
+            }
+            int burst = p4Gestures.classifyVolumeTap(event.getKeyCode(), android.os.SystemClock.uptimeMillis());
+            if (held == 1 || burst == 1) {
                 cancelPendingVolumeStart();
-                if (held == 1) sendCameraGender();
+                sendCameraGender();
+            } else if (burst < 0) {
+                scheduleCameraVolumeStart();
             } else {
-                int burst = p4Gestures.classifyVolumeTap(event.getKeyCode(), android.os.SystemClock.uptimeMillis());
-                if (burst < 0) {
-                    scheduleCameraVolumeStart();
-                } else {
-                    cancelPendingVolumeStart();
-                    if (burst == 1) sendCameraGender();
-                }
+                cancelPendingVolumeStart();
             }
         } else if (isP4GenderGroupingPress(event, namedP4)) {
             if (remoteScoreController == null) remoteScoreController = new BackgroundScoreController(this);

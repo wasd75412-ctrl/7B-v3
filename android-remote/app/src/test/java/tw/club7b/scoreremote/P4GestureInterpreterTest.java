@@ -107,7 +107,7 @@ public final class P4GestureInterpreterTest {
     public void aRepeatedVolumeUpTogglesGenderAndASingleClickWaits() {
         P4GestureInterpreter gestures = new P4GestureInterpreter();
         assertEquals(-1, gestures.classifyVolumeTap(KeyEvent.KEYCODE_VOLUME_UP, 1000L));
-        assertEquals(1, gestures.classifyVolumeTap(KeyEvent.KEYCODE_VOLUME_UP, 1220L));
+        assertEquals(1, gestures.classifyVolumeTap(KeyEvent.KEYCODE_VOLUME_UP, 1460L));
         assertEquals(0, gestures.classifyVolumeTap(KeyEvent.KEYCODE_VOLUME_UP, 1500L));
         assertEquals(-1, gestures.classifyVolumeTap(KeyEvent.KEYCODE_VOLUME_DOWN, 3000L));
         assertEquals(0, gestures.classifyVolumeTap(KeyEvent.KEYCODE_VOLUME_DOWN, 3200L));
