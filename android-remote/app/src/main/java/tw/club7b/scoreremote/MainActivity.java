@@ -245,10 +245,15 @@ public final class MainActivity extends Activity {
             case RETURN_SHUTTLE:
                 sendRemoteReturnShuttleCommand();
                 return;
+            case TOGGLE_GENDER:
+                scoreController().toggleGenderGrouping((success, message) -> keyHandler.post(() -> {
+                    Toast.makeText(MainActivity.this, message, Toast.LENGTH_SHORT).show();
+                    vibrate(success ? 55L : 28L);
+                }));
+                return;
             case TEAM_A_PLUS:
             case TEAM_B_PLUS:
             case UNDO:
-            case TOGGLE_GENDER:
                 scoreController().submitDirect(action, callback, inputAt);
                 return;
             default:

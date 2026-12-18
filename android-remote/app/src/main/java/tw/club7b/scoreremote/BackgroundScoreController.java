@@ -52,9 +52,7 @@ final class BackgroundScoreController {
             return;
         }
         lastGenderToggleAt = now;
-        submitDirect(VolumeKeyInterpreter.Action.TOGGLE_GENDER, (success, message, ignored) -> {
-            if (callback != null) callback.onComplete(success, success ? "已切換性別分組" : message);
-        }, now);
+        publishGenderState(callback);
     }
 
     private void sendShuttleCommand(VolumeKeyInterpreter.Action action, String successMessage, FullscreenCallback callback) {
@@ -116,8 +114,7 @@ final class BackgroundScoreController {
     synchronized void submitDirect(VolumeKeyInterpreter.Action action, Callback callback, long inputAt) {
         if (action != VolumeKeyInterpreter.Action.TEAM_A_PLUS
                 && action != VolumeKeyInterpreter.Action.TEAM_B_PLUS
-                && action != VolumeKeyInterpreter.Action.UNDO
-                && action != VolumeKeyInterpreter.Action.TOGGLE_GENDER) return;
+                && action != VolumeKeyInterpreter.Action.UNDO) return;
         ensureMatchListener(RemoteSessionStore.getSession(context));
         submitResolved(action, callback, inputAt);
     }
@@ -472,6 +469,79 @@ private synchronized void clearStartRequest(String requestedMatchId) {
             default:
                 return "";
         }
+    }
+
+    // The fullscreen score paints these live-score fields. Write the flipped value itself.
+    private void publishGenderState(FullscreenCallback callback) {
+        RemoteSessionStore.Session session = RemoteSessionStore.getSession(context);
+        if (!session.isAuthorized()) {
+            if (callback != null) callback.onComplete(false, "請先連接球局並登入管理員");
+            return;
+        }
+        DocumentReference room = firestore.collection("badmintonRooms").document(session.roomId);
+        DocumentReference liveScore = liveScoreReference(session);
+        room.get(Source.SERVER).addOnCompleteListener(roomTask -> {
+            if (!roomTask.isSuccessful() || roomTask.getResult() == null) {
+                if (callback != null) callback.onComplete(false, roomTask.getException() == null ? "性別分組沒有寫入" : errorMessage(roomTask.getException()));
+                return;
+            }
+            liveScore.get(Source.SERVER).addOnCompleteListener(liveTask -> {
+                if (!liveTask.isSuccessful() || liveTask.getResult() == null) {
+                    if (callback != null) callback.onComplete(false, liveTask.getException() == null ? "性別分組沒有寫入" : errorMessage(liveTask.getException()));
+                    return;
+                }
+                DocumentSnapshot roomSnap = roomTask.getResult();
+                DocumentSnapshot liveSnap = liveTask.getResult();
+                Map<String, Object> rules = mapValue(roomSnap.get("rules"));
+                long roomEpoch = longValue(rules.get("genderGroupingEpoch"));
+                long liveEpoch = liveSnap.exists() ? longValue(liveSnap.get("genderGroupingEpoch")) : 0L;
+                boolean enabled = liveEpoch > roomEpoch
+                        ? enabledValue(liveSnap.get("genderGroupingEnabled"))
+                        : enabledValue(rules.get("genderGroupingEnabled"));
+                String offDate = liveEpoch > roomEpoch
+                        ? textValue(liveSnap.get("genderGroupingOffDate"))
+                        : textValue(rules.get("genderGroupingOffDate"));
+                String today = java.time.LocalDate.now(java.time.ZoneId.of("Asia/Taipei")).toString();
+                boolean active = enabled || today.isEmpty() || !today.equals(offDate);
+                boolean nextEnabled = !active;
+                String nextOffDate = nextEnabled ? "" : today;
+                long nextEpoch = Math.max(roomEpoch, liveEpoch) + 1L;
+                Map<String, Object> roomFields = new HashMap<>();
+                roomFields.put("rules.genderGroupingEnabled", nextEnabled);
+                roomFields.put("rules.genderGroupingOffDate", nextOffDate);
+                roomFields.put("rules.genderGroupingEpoch", nextEpoch);
+                room.update(roomFields);
+                if (!liveSnap.exists()) {
+                    if (callback != null) callback.onComplete(true, "已切換性別分組");
+                    return;
+                }
+                Map<String, Object> gender = new HashMap<>();
+                gender.put("genderGroupingEnabled", nextEnabled);
+                gender.put("genderGroupingOffDate", nextOffDate);
+                gender.put("genderGroupingEpoch", nextEpoch);
+                liveScore.set(gender, SetOptions.merge())
+                        .addOnSuccessListener(ignored -> liveScore.get(Source.SERVER).addOnCompleteListener(check -> {
+                            DocumentSnapshot written = check.isSuccessful() ? check.getResult() : null;
+                            boolean landed = written != null && longValue(written.get("genderGroupingEpoch")) == nextEpoch;
+                            if (callback != null) callback.onComplete(landed, landed ? "已切換性別分組" : "性別分組沒有寫入");
+                        }))
+                        .addOnFailureListener(error -> {
+                            if (callback != null) callback.onComplete(false, errorMessage(error));
+                        });
+            });
+        });
+    }
+
+    private static boolean enabledValue(Object value) {
+        return !(value instanceof Boolean) || (Boolean) value;
+    }
+
+    private static String textValue(Object value) {
+        return value == null ? "" : String.valueOf(value);
+    }
+
+    private static long longValue(Object value) {
+        return value instanceof Number ? ((Number) value).longValue() : 0L;
     }
 
     private DocumentReference liveScoreReference(RemoteSessionStore.Session session) {
