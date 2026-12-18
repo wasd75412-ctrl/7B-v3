@@ -113,6 +113,8 @@ test('turning gender grouping off during a match is written immediately',()=>{
   assert.match(source,/next\.id='scoreGenderLive'/);
   assert.match(html,/id="scoreGenderLive"/);
   assert.match(source,/next\.style\.position='absolute'/);
+  assert.match(source,/for\(const changeDoc of snapshot\.docs\)/);
+  assert.doesNotMatch(source,/if\(snapshot\.metadata\.fromCache\)return;/);
   assert.match(source,/\.\.\.genderLiveFields\(\)/);
   assert.doesNotMatch(source,/function saveGenderGrouping\(\)\{if\(isHost&&roomRef\)void saveNow/);
   assert.match(source,/next\.rules=keepGenderGroupingDuringMatch\(state\.rules,next\.rules,\{host:isHost,matchOpen:!!state\.match\?\.active&&state\.match\?\.winner==null,dateKey:localDateKey\(\)\}\)/);

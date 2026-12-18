@@ -1923,19 +1923,26 @@ function startRemoteControlChannels(id){
   // Only score-* docs: current, diagnostics and the local link doc would otherwise bill a second read per write.
   const remoteScoreQuery=query(collection(db,'badmintonRooms',id,'remoteControl'),where(documentId(),'>=','score-'),where(documentId(),'<','score.'));
   remoteActionUnsubscribe=resilientSnapshot(remoteScoreQuery,{includeMetadataChanges:true},snapshot=>{
-    if(snapshot.metadata.fromCache)return;
-    noteFirestoreServerActivity(false);
+    // Cache delivery is often the only event that contains the new document. Skipping it drops the press.
     const initial=remoteActionInitialSnapshot;
-    remoteActionInitialSnapshot=false;
+    if(initial){
+      remoteActionInitialSnapshot=false;
+      for(const changeDoc of snapshot.docs){
+        if(!changeDoc.id.startsWith('score-'))continue;
+        const seenId=changeDoc.id.slice(6);
+        if(seenId)rememberSeenRemoteActionId(seenId);
+      }
+      return;
+    }
+    if(!snapshot.metadata.fromCache)noteFirestoreServerActivity(false);
     const added=[];
-    for(const change of snapshot.docChanges()){
-      if(change.type==='removed'||!change.doc.id.startsWith('score-')||change.doc.metadata.hasPendingWrites)continue;
-      const command={id:change.doc.id.slice(6),...change.doc.data()};
+    for(const changeDoc of snapshot.docs){
+      if(!changeDoc.id.startsWith('score-')||changeDoc.metadata.hasPendingWrites)continue;
+      const command={id:changeDoc.id.slice(6),...changeDoc.data()};
       if(!command.id)continue;
-      if(seenRemoteActionIds.has(String(command.id))){if(!initial)logRemoteDiagnostic('score','firebase',command,'dup');deleteRemoteScore(change.doc.ref);continue}
-      if(initial){rememberSeenRemoteActionId(command.id);deleteRemoteScore(change.doc.ref);continue}
+      if(seenRemoteActionIds.has(String(command.id))){if(!initial)logRemoteDiagnostic('score','firebase',command,'dup');deleteRemoteScore(changeDoc.ref);continue}
       logRemoteDiagnostic('score','firebase',command,'new');
-      added.push({command,ref:change.doc.ref});
+      added.push({command,ref:changeDoc.ref});
     }
     added.sort((a,b)=>(Number(a.command.clientCreatedAt)||0)-(Number(b.command.clientCreatedAt)||0));
     for(const item of added){

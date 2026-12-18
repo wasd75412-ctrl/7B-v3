@@ -119,7 +119,7 @@ test('Android appends every score press immediately instead of holding later pre
   assert.match(controller,/Map<String, Object> command = actionCommand\(request, matchId, id\);[\s\S]*?if \(""\.equals\(command\.get\("action"\)\)\)[\s\S]*?remoteControl\.getParent\(\)\.document\("score-" \+ id\)\.set\(command\)/);
   assert.match(controller,/command\.put\("clientCreatedAt", request\.clientCreatedAt\)/);
   assert.match(controller,/\.set\(command\)\s*\.addOnSuccessListener\(ignored -> feedback\.report\(true, "已送出遙控器指令"\)\)\s*\.addOnFailureListener\(error -> feedback\.report\(false, errorMessage\(error\)\)\);\s*feedback\.awaitAck\(direct, "已送出遙控器指令"\);/);
-  assert.match(main,/query\(collection\(db,'badmintonRooms',id,'remoteControl'\),where\(documentId\(\),'>=','score-'\),where\(documentId\(\),'<','score\.'\)\);\s*remoteActionUnsubscribe=resilientSnapshot\(remoteScoreQuery,[\s\S]*?change\.doc\.id\.startsWith\('score-'\)[\s\S]*?handleRemoteActionCommand\(\{remoteActionCommand:item\.command\},\{initial:false,skipAge:true\}\)/);
+  assert.match(main,/query\(collection\(db,'badmintonRooms',id,'remoteControl'\),where\(documentId\(\),'>=','score-'\),where\(documentId\(\),'<','score\.'\)\);\s*remoteActionUnsubscribe=resilientSnapshot\(remoteScoreQuery,[\s\S]*?changeDoc\.id\.startsWith\('score-'\)[\s\S]*?handleRemoteActionCommand\(\{remoteActionCommand:item\.command\},\{initial:false,skipAge:true\}\)/);
   assert.match(main,/if\(!id\|\|seenRemoteActionIds\.has\(id\)\)return false;\s*rememberSeenRemoteActionId\(id\)/);
   assert.match(main,/seenRemoteActionIds=loadSeenRemoteActionIds\(id\)/);
   assert.match(main,/function replay\(\)\{[\s\S]*?m\.syncEpoch=Math\.max\(Date\.now\(\),\(Number\(m\.syncEpoch\)\|\|0\)\+1\)/);
@@ -233,6 +233,7 @@ test('official start indicator is emphasized and centered for everyone to see',(
   assert.match(main,/showScoreRemoteIndicator\('比賽正式開始',\{duration:2500,icon:'✅',emphasis:'official'\}\)/);
   assert.match(styles,/\.score-remote-indicator\.official-start\{[^}]*top:50%;[^}]*left:50%;[^}]*transform:translate\(-50%,-50%\);[^}]*font-size:clamp\(2rem,7vw,5rem\)/);
 });
+
 
 
 
