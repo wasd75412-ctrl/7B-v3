@@ -45,9 +45,9 @@ final class P4GestureInterpreter {
         return isP4Name(deviceName) || p4Connected;
     }
 
-    // The lower side key is play/pause. It is not one of the six scoring keys.
+    // The lower side key reports AC Home, not media play/pause.
     static boolean isGenderGroupingKey(int keyCode) {
-        return keyCode == KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE;
+        return keyCode == KeyEvent.KEYCODE_HOME;
     }
 
     static boolean p4Connected() {
