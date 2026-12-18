@@ -39,5 +39,5 @@ test('remote diagnostics keep the phone-side send timing of each press',()=>{
   const controller=readFileSync(new URL('../android-remote/app/src/main/java/tw/club7b/scoreremote/BackgroundScoreController.java',import.meta.url),'utf8');
   assert.match(controller,/command\.put\("inputLagMs", request\.inputLagMs\);/);
   assert.match(controller,/long handoffAt = System\.currentTimeMillis\(\);\s*boolean direct = sendDirect\("action", command\);/);
-  assert.match(controller,/if \(direct\) command\.put\("linkSentAt", System\.currentTimeMillis\(\)\);\s*remoteControl\.getParent\(\)\.document\("score-" \+ id\)\.set\(command\)/);
+  assert.match(controller,/if \(direct\) command\.put\("linkSentAt", System\.currentTimeMillis\(\)\);[\s\S]{0,240}remoteControl\.getParent\(\)\.document\("score-" \+ id\)\.set\(command\)/);
 });

@@ -8,7 +8,7 @@ import {
 } from '../src/live-score.js';
 import {keepNewerShuttleUsage} from '../src/shuttle-tube.js';
 import {mergeDeletedMatchIds} from '../src/match-archive.js';
-import {keepGenderGroupingDuringMatch} from '../src/team-rotation.js';
+import {applyGenderRemoteToggle,keepGenderGroupingDuringMatch} from '../src/team-rotation.js';
 import {decodeStatsLedger,newerStatsLedger,unsettledRows} from '../src/stats-ledger.js';
 
 const main=readFileSync(new URL('../src/main.js',import.meta.url),'utf8');
@@ -52,8 +52,8 @@ function harness(liveMatch=current,overrides={}){
     applying:false,liveScoreAvailable:true,liveScoreReady:false,latestLiveMatch:null,
     roomRef:'room/current',liveScoreRef:'room/current/liveScore/current',db:{},
     shouldApplyIncomingLiveMatch,decodeLiveMatch,createMatchCheckpointData,nextMatchEpoch,
-    keepOfficialStart,checkpointMissedOfficialStart,keepGenderGroupingDuringMatch,
-    keepNewerShuttleUsage,queueMicrotask,
+    keepOfficialStart,checkpointMissedOfficialStart,keepGenderGroupingDuringMatch,applyGenderRemoteToggle,
+    keepNewerShuttleUsage,queueMicrotask,genderRemoteToggleSeen:'',genderRemoteToggleArmed:false,saveGenderGrouping:()=>{},
     localDateKey:()=>new Date().toLocaleDateString('en-CA',{timeZone:'Asia/Taipei'}),
     persistLiveScoreState:async()=>calls.publish++,
     mergeDeletedMatchIds,removedMatchIds:new Set(),
@@ -91,7 +91,7 @@ function harness(liveMatch=current,overrides={}){
     scorerGuard:{browser:'test-browser',version:'3.3.24',versionKey:3_003_024,device:'test-browser@3.3.24'},
     updatedAt:{serverTimestamp:true}
   });
-  for(const name of ['decodeState','cleanState','matchScoreSignature','canApplyMatch','keepNewerLineup','applyState',
+  for(const name of ['decodeState','cleanState','matchScoreSignature','canApplyMatch','keepNewerLineup','takeGenderRemoteToggle','applyState',
     'applyLiveScoreState','rememberLatestLiveMatch','roomMatchFallbackSignature','saveNewMatchCheckpointNow','adoptRestoredState']){
     vm.runInContext(productionFunction(name),context,{filename:`main.js:${name}`});
   }

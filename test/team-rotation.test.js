@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { arrangeTeamsWithTeammateLimit, balanceLineupSides, consecutiveTeammateGames, genderGroupingActive, keepGenderGroupingDuringMatch, lineupExceedsTeammateLimit, orientLineupToReference } from '../src/team-rotation.js';
+import { arrangeTeamsWithTeammateLimit, balanceLineupSides, consecutiveTeammateGames, applyGenderRemoteToggle, genderGroupingActive, keepGenderGroupingDuringMatch, lineupExceedsTeammateLimit, orientLineupToReference } from '../src/team-rotation.js';
 
 const game=(teamA,teamB)=>({teams:[teamA,teamB]});
 const pairs=lineup=>[lineup.slice(0,2).sort().join('|'),lineup.slice(2,4).sort().join('|')];
@@ -119,7 +119,8 @@ test('turning gender grouping off during a match is written immediately',()=>{
   assert.doesNotMatch(source,/function saveGenderGrouping\(\)\{if\(isHost&&roomRef\)void saveNow/);
   assert.match(source,/next\.rules=keepGenderGroupingDuringMatch\(state\.rules,next\.rules,\{host:isHost,matchOpen:!!state\.match\?\.active&&state\.match\?\.winner==null,dateKey:localDateKey\(\)\}\)/);
   assert.match(source,/\$\('genderGrouping'\)\.onchange=\(\)=>applyGenderGrouping\(\$\('genderGrouping'\)\.value==='1'\)/);
-  assert.match(source,/function toggleGenderGrouping\(commandId=''\)\{if\(!isHost\)return;if\(commandId\)state\.rules\.genderGroupingCommandId=commandId;applyGenderGrouping\(!genderGroupingActive\(state\.rules,localDateKey\(\)\)\)\}/);
+  assert.match(source,/function toggleGenderGrouping\(commandId=''\)\{if\(!isHost\)return;if\(commandId\)\{state\.rules\.genderGroupingCommandId=commandId;genderRemoteToggleSeen=commandId;genderRemoteToggleArmed=true\}applyGenderGrouping\(!genderGroupingActive\(state\.rules,localDateKey\(\)\)\)\}/);
+  assert.match(source,/takeGenderRemoteToggle\(next\.rules\)/);
   assert.match(source,/if\(action==='toggleGender'\)\{if\(!hostCanApplyGenderToggle\(\)\)return false;return applyRemoteGenderGrouping\(command,\{initial,skipAge\}\)\}/);
   assert.match(source,/function hostCanApplyGenderToggle\(\)\{[\s\S]*?scoreView[\s\S]*?ownsScoring\(state\.match,scoreDeviceId\)/);
   assert.match(source,/function applyRemoteGenderGrouping[\s\S]*?toggleGenderGrouping\(commandId\)/);
@@ -220,3 +221,19 @@ test('side balance keeps mixed pairs intact',()=>{
 
 
 
+
+test('a remote gender id flips the scoreboard after the listener is armed',()=>{
+  const off={genderGroupingEnabled:false,genderGroupingOffDate:'2026-12-18',genderGroupingEpoch:4,target:21};
+  const first=applyGenderRemoteToggle(off,{...off,genderRemoteToggleId:'a'},{dateKey:'2026-12-18',seenId:'',armed:false});
+  assert.equal(first.toggled,false);
+  assert.equal(first.seenId,'a');
+  assert.equal(genderGroupingActive(first.rules,'2026-12-18'),false);
+  const on=applyGenderRemoteToggle(off,{...off,genderGroupingEpoch:4,genderRemoteToggleId:'b'},{dateKey:'2026-12-18',seenId:first.seenId,armed:true});
+  assert.equal(on.toggled,true);
+  assert.equal(genderGroupingActive(on.rules,'2026-12-18'),true);
+  assert.equal(on.rules.genderGroupingEpoch,5);
+  assert.equal(on.rules.target,21);
+  const again=applyGenderRemoteToggle(on.rules,on.rules,{dateKey:'2026-12-18',seenId:on.seenId,armed:true});
+  assert.equal(again.toggled,false);
+  assert.equal(genderGroupingActive(again.rules,'2026-12-18'),true);
+});

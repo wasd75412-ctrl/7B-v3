@@ -15,7 +15,7 @@ import { canAutoSyncPlayerIdentity } from './device-sync.js';
 import { shouldRequestNativeWakeLock, wakeLockButtonIntent, wakeLockControlIsActive } from './wake-lock.js';
 import { FIRESTORE_LINK_COOLDOWN_MS, FIRESTORE_LINK_TIMEOUT_MS, firestoreLinkProbeVerdict, shouldProbeFirestoreLink } from './firestore-link.js';
 import { chooseScoreTheme } from './score-theme-preference.js';
-import { arrangeTeamsWithTeammateLimit, balanceLineupSides, genderGroupingActive, keepGenderGroupingDuringMatch, lineupExceedsTeammateLimit } from './team-rotation.js';
+import { applyGenderRemoteToggle, arrangeTeamsWithTeammateLimit, balanceLineupSides, genderGroupingActive, keepGenderGroupingDuringMatch, lineupExceedsTeammateLimit } from './team-rotation.js';
 import { CHAT_MEDIA_MAX_BYTES, CHAT_MEDIA_TYPES, CHAT_MENTION_ALL_ID, CHAT_MESSAGE_MAX_LENGTH, addPlayerOwnerHash, chatMediaLabel, chatMentionSearch, claimedChatPlayerId, cleanChatText, hasChatAllMention, mentionIdsFromText, normalizeChatMedia, normalizeChatMentionIds, playerOwnerHashes, removeChatAllMention, removeChatMention } from './chat.js';
 import { adminRoleButtonState, claimedAdminPlayerId, resolveAdminSessionToken } from './admin-role.js';
 import { updateAttendanceState } from './attendance.js';
@@ -2179,14 +2179,14 @@ async function connectRoom(id){
     const isCurrentRoom=()=>roomId===id;
     unsubscribe=resilientSnapshot(roomRef,{includeMetadataChanges:true},s=>{
       if(!s.exists())return;
-      if(s.metadata.fromCache&&(roomServerReady||requestedAndroidRemote))return;
+      if(s.metadata.fromCache&&(roomServerReady||requestedAndroidRemote)){if(!requestedAndroidRemote)applyQueuedGenderToggle(s.data());return}
       if(!s.metadata.fromCache){roomServerReady=true;chatClaimCheckedOnServer=true;noteFirestoreServerActivity(false)}
       if(!s.metadata.fromCache&&!s.metadata.hasPendingWrites&&roomMatchFallbackTimer)flushRoomMatchFallback();
       lastRoomSnapshotData=s.data();
       noteHostCloudSnapshot(s);
       roomSnapshotFromCache=!!s.metadata.fromCache;
       snapshotHasPendingWrites=!!s.metadata.hasPendingWrites;
-      if((roomWriteScheduled||pendingRoomWrites>0)&&!snapshotHasPendingWrites){updateSyncBadge();return}
+      if((roomWriteScheduled||pendingRoomWrites>0)&&!snapshotHasPendingWrites){applyQueuedGenderToggle(s.data());updateSyncBadge();return}
       const promoted=adoptClaimedPlayerAdmin(lastRoomSnapshotData,id);
       applyState(lastRoomSnapshotData);
       if(promoted){
@@ -2301,6 +2301,24 @@ async function syncOpeningNotices(){
   }
   if(hold)openingNoticeHoldUntil=Date.now()+10*60*1000;
 }
+function applyQueuedGenderToggle(data){
+  if(!isHost||applying||!data||typeof data.rules!=='object'||!data.rules)return;
+  const beforeActive=genderGroupingActive(state.rules,localDateKey());
+  const beforeEpoch=Number(state.rules?.genderGroupingEpoch)||0;
+  const rules=takeGenderRemoteToggle({...state.rules,...data.rules});
+  if(genderGroupingActive(rules,localDateKey())===beforeActive&&(Number(rules.genderGroupingEpoch)||0)===beforeEpoch)return;
+  state.rules=rules;
+  updateGenderGroupingToggle();
+  if(state.match?.active)renderScore();
+}
+let genderRemoteToggleSeen='',genderRemoteToggleArmed=false;
+function takeGenderRemoteToggle(incomingRules){
+  const result=applyGenderRemoteToggle(state.rules,incomingRules,{dateKey:localDateKey(),seenId:genderRemoteToggleSeen,armed:genderRemoteToggleArmed});
+  genderRemoteToggleSeen=result.seenId;
+  genderRemoteToggleArmed=true;
+  if(result.toggled)queueMicrotask(()=>saveGenderGrouping());
+  return result.rules;
+}
 function applyState(data){
   const before=matchScoreSignature(),next=cleanState(data);
   next.deletedMatchIds=mergeDeletedMatchIds(state.deletedMatchIds,next.deletedMatchIds);
@@ -2323,6 +2341,7 @@ function applyState(data){
   if(canApplyMatch(next.match)&&(Number(next.lineupRevision)||0)<(Number(state.lineupRevision)||0))keepNewerLineup(next);
   next.match=keepOfficialStart(state.match,next.match);
   if(isHost){const kept=keepNewerShuttleUsage(state.shuttleTubes,next.shuttleTubes);next.shuttleTubes=kept.tubes;if(kept.keptLocal)queueMicrotask(()=>saveShuttleChange())}
+  if(isHost)next.rules=takeGenderRemoteToggle(next.rules);
   next.rules=keepGenderGroupingDuringMatch(state.rules,next.rules,{host:isHost,matchOpen:!!state.match?.active&&state.match?.winner==null,dateKey:localDateKey()});
   state=next;
   if(requestedAndroidRemote)scheduleAndroidRemoteRender(true);else{applying=true;renderAll();applying=false}
@@ -4246,12 +4265,12 @@ function applyRemoteGenderGrouping(command,{initial=false,skipAge=false}={}){
   }
   const commandId=String(command?.id||'');
   const label=()=>genderGroupingActive(state.rules,localDateKey())?'性別開':'性別關';
-  if(commandId&&state.rules.genderGroupingCommandId===commandId){updateGenderGroupingToggle();showScoreRemoteIndicator(label(),{duration:1200});return true}
+  if(commandId&&(commandId===genderRemoteToggleSeen||state.rules.genderGroupingCommandId===commandId)){updateGenderGroupingToggle();showScoreRemoteIndicator(label(),{duration:1200});return true}
   toggleGenderGrouping(commandId);
   showScoreRemoteIndicator(label(),{duration:1200});
   return true;
 }
-function toggleGenderGrouping(commandId=''){if(!isHost)return;if(commandId)state.rules.genderGroupingCommandId=commandId;applyGenderGrouping(!genderGroupingActive(state.rules,localDateKey()))}
+function toggleGenderGrouping(commandId=''){if(!isHost)return;if(commandId){state.rules.genderGroupingCommandId=commandId;genderRemoteToggleSeen=commandId;genderRemoteToggleArmed=true}applyGenderGrouping(!genderGroupingActive(state.rules,localDateKey()))}
 $('genderGrouping').onchange=()=>applyGenderGrouping($('genderGrouping').value==='1');
 $('scoreGenderGrouping').onclick=toggleGenderGrouping;
 $('resultGenderGrouping').onclick=toggleGenderGrouping;
