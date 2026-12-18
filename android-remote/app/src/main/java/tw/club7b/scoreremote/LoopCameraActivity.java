@@ -302,10 +302,12 @@ public final class LoopCameraActivity extends ComponentActivity {
             case RETURN_SHUTTLE:
                 remoteScoreController.returnOneShuttle(toast);
                 return;
+            case TOGGLE_GENDER:
+                remoteScoreController.toggleGenderGrouping(toast);
+                return;
             case TEAM_A_PLUS:
             case TEAM_B_PLUS:
             case UNDO:
-            case TOGGLE_GENDER:
                 remoteScoreController.submitDirect(action, (success, message, completedAction) -> handler.post(() ->
                         Toast.makeText(LoopCameraActivity.this, message, Toast.LENGTH_SHORT).show()), inputAt);
                 return;
