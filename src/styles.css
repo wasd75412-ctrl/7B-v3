@@ -663,7 +663,9 @@ html.brand-font-fallback .brand-copy .brand-mark h1{
   transform:none;
   backdrop-filter:none;
   -webkit-backdrop-filter:none;
-  pointer-events:none;
+  pointer-events:auto;
+  cursor:pointer;
+  z-index:6;
 }
 .score-view.immersive-mode[data-gender="on"] #scoreGenderLive{
   color:#17120e;
