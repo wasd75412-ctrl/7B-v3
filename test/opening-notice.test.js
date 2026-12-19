@@ -51,7 +51,8 @@ test('opening notice is claimed once and sent only after the server recounts the
   assert.match(pagesSource,/'opening-notice': openingNotice/);
   assert.match(handlerSource,/onlyIfNew:true/);
   assert.match(handlerSource,/openingNoticeTargets/);
-  assert.match(handlerSource,/opening-notice\/v4/);
+  assert.match(handlerSource,/opening-notice\/v5/);
+  assert.match(handlerSource,/7b-opening-v5-/);
   assert.match(handlerSource,/await blobStore\.delete\(claimKey\)/);
   assert.match(handlerSource,/page=poll/);
   assert.match(handlerSource,/mask\.fieldPaths=schedulePoll/);
@@ -69,6 +70,7 @@ test('opening notice is claimed once and sent only after the server recounts the
   assert.equal(room.roster[0].name,'建昱');
   assert.equal(room.schedulePoll.options[0].id,'wed');
 });
+
 
 
 
