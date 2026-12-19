@@ -6,7 +6,7 @@ import { PUSH_STORE, configureWebPush, isExpiredSubscriptionError, jsonResponse,
 const FIREBASE_PROJECT='badminton-7a1c3';
 const FIREBASE_API_KEY='AIzaSyBrakbTPK7UqEChPBI6pM8-i03IcLq0IvM';
 const NOTICE_TTL_SECONDS=7*24*60*60;
-const CLAIM_PREFIX='opening-notice/v4';
+const CLAIM_PREFIX='opening-notice/v5';
 
 function decodeFirestoreValue(value={}){
   if(!value||typeof value!=='object')return null;
@@ -86,7 +86,7 @@ export async function sendOpeningNotice({roomId,optionId,room=null,store=null,pu
     url:`${siteUrl}/?room=${encodeURIComponent(roomId)}&page=poll`,
     icon:`${siteUrl}/icons/icon-192.png`,
     badge:`${siteUrl}/icons/icon-192.png`,
-    tag:`7b-opening-v4-${roomId}-${optionId}`
+    tag:`7b-opening-v5-${roomId}-${optionId}`
   });
   let sent=0,failed=0,removed=0;
   for(const stored of targets){
