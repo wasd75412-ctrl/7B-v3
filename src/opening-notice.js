@@ -1,3 +1,4 @@
+import { playerOwnerHashes } from './chat.js';
 import { newlyOpenedPollOptions, openingHeadcount, pollSlotParticipantCount } from './poll.js';
 
 export const OPENING_NOTICE_PLAYER='建昱';
@@ -54,8 +55,30 @@ export function playerSubscriptions(records=[],playerIds=[]){
   return (Array.isArray(records)?records:[]).filter(record=>ids.has(String(record?.playerId||''))).sort((a,b)=>Date.parse(b?.updatedAt||0)-Date.parse(a?.updatedAt||0));
 }
 
+export function openingNoticeTargets(records=[],roster=[]){
+  const players=(Array.isArray(roster)?roster:[]).filter(player=>String(player?.name||'').trim()===OPENING_NOTICE_PLAYER);
+  const ids=new Set(players.map(player=>String(player?.id||'').trim()).filter(Boolean));
+  const hashes=new Set(players.flatMap(player=>playerOwnerHashes(player)));
+  return (Array.isArray(records)?records:[]).filter(record=>{
+    const playerId=String(record?.playerId||'').trim();
+    const clientHash=String(record?.clientHash||'').trim();
+    return (playerId&&ids.has(playerId))||(clientHash&&hashes.has(clientHash));
+  }).sort((a,b)=>Date.parse(b?.updatedAt||0)-Date.parse(a?.updatedAt||0));
+}
+
+export const OPENING_NOTICE_CLAIM_STALE_MS=2*60*1000;
+
+export function openingNoticeClaimSettled(claim,now=Date.now(),staleMs=OPENING_NOTICE_CLAIM_STALE_MS){
+  if(!claim||typeof claim!=='object')return false;
+  if(Number(claim.sent)>0)return true;
+  const claimedAt=Date.parse(claim.claimedAt||'');
+  return Number.isFinite(claimedAt)&&now-claimedAt<staleMs;
+}
+
 export function newestPlayerSubscription(records=[],playerIds=[]){
   return playerSubscriptions(records,playerIds)[0]||null;
 }
+
+
 
 
