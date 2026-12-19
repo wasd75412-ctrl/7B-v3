@@ -55,9 +55,13 @@ test('opening notice is claimed once and sent only after the server recounts the
   assert.match(handlerSource,/await blobStore\.delete\(claimKey\)/);
   assert.match(handlerSource,/page=poll/);
   assert.match(handlerSource,/mask\.fieldPaths=schedulePoll/);
-  assert.match(handlerSource,/request\.method==='GET'/);
+  assert.match(handlerSource,/request\.method!=='POST'/);
   const reminderSource=readFileSync(new URL('../netlify/functions/poll-deadline-reminder.mjs', import.meta.url), 'utf8');
-  assert.match(reminderSource,/scanOpeningNotices/);
+  const mainSource=readFileSync(new URL('../src/main.js', import.meta.url), 'utf8');
+  assert.doesNotMatch(handlerSource,/scanOpeningNotices/);
+  assert.doesNotMatch(reminderSource,/scanOpeningNotices/);
+  assert.match(mainSource,/renderPoll\(\);setSync\('已同步','online'\);queueOpeningNoticeSync\(true\)/);
+  assert.doesNotMatch(mainSource,/resumeUnappliedOfficialStart\(\);\r?\n  queueOpeningNoticeSync\(\);/);
   const room=openingRoomFromDocument({fields:{
     roster:{arrayValue:{values:[{mapValue:{fields:{id:{stringValue:'admin'},name:{stringValue:'建昱'}}}}]}},
     schedulePoll:{mapValue:{fields:{options:{arrayValue:{values:[{mapValue:{fields:{id:{stringValue:'wed'},date:{stringValue:'2026-12-16'}}}}]}}}}}
@@ -65,6 +69,7 @@ test('opening notice is claimed once and sent only after the server recounts the
   assert.equal(room.roster[0].name,'建昱');
   assert.equal(room.schedulePoll.options[0].id,'wed');
 });
+
 
 
 

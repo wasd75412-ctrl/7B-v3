@@ -1,7 +1,7 @@
 import { getBlobStore as getStore } from './lib/blob-store.mjs';
-import { newlyOpenedPollOptions, openingHeadcount, pollSlotParticipantCount } from '../../src/poll.js';
+import { openingHeadcount, pollSlotParticipantCount } from '../../src/poll.js';
 import { openingNoticeClaimSettled, openingNoticeTargets, openingNoticeText } from '../../src/opening-notice.js';
-import { PUSH_STORE, allRoomSubscriptions, configureWebPush, isExpiredSubscriptionError, jsonResponse, roomSubscriptions, sendWebPush, validRoomId } from './lib/push-shared.mjs';
+import { PUSH_STORE, configureWebPush, isExpiredSubscriptionError, jsonResponse, roomSubscriptions, sendWebPush, validRoomId } from './lib/push-shared.mjs';
 
 const FIREBASE_PROJECT='badminton-7a1c3';
 const FIREBASE_API_KEY='AIzaSyBrakbTPK7UqEChPBI6pM8-i03IcLq0IvM';
@@ -106,38 +106,8 @@ export async function sendOpeningNotice({roomId,optionId,room=null,store=null,pu
   return {ok:true,sent,skipped:0,failed,removed};
 }
 
-export async function scanOpeningNotices(){
-  const push=configureWebPush();
-  if(!push)return {error:'手機通知服務尚未完成設定。',status:503};
-  const store=getStore({name:PUSH_STORE,consistency:'strong'});
-  const byRoom=await allRoomSubscriptions(store);
-  let checked=0,sent=0,skipped=0,pending=0,failed=0;
-  for(const roomId of byRoom.keys()){
-    let room;
-    try{room=await getOpeningRoom(roomId)}catch(error){console.error(error);failed++;continue}
-    const poll=room.schedulePoll&&typeof room.schedulePoll==='object'?room.schedulePoll:{};
-    for(const option of newlyOpenedPollOptions(poll,[])){
-      checked++;
-      try{
-        const result=await sendOpeningNotice({roomId,optionId:option.id,room,store,push});
-        sent+=Number(result.sent)||0;
-        skipped+=Number(result.skipped)||0;
-        pending+=Number(result.pending)||0;
-        failed+=Number(result.failed)||0;
-      }catch(error){
-        console.error(`Opening notice scan ${roomId} failed`,error);
-        failed++;
-      }
-    }
-  }
-  return {ok:true,checked,sent,skipped,pending,failed};
-}
 
 export default async request=>{
-  if(request.method==='GET'){
-    const result=await scanOpeningNotices();
-    return jsonResponse(result,result.status||200);
-  }
   if(request.method!=='POST')return jsonResponse({error:'不支援這個操作。'},405);
   if(request.headers.get('sec-fetch-site')==='cross-site')return jsonResponse({error:'不允許跨網站發布通知。'},403);
   const size=Number(request.headers.get('content-length')||0);

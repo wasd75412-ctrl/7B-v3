@@ -1,4 +1,4 @@
-export const SCHEDULED_FUNCTIONS = ['weekly-poll', 'poll-deadline-reminder', 'packing-reminder', 'opening-notice'];
+export const SCHEDULED_FUNCTIONS = ['weekly-poll', 'poll-deadline-reminder', 'packing-reminder'];
 
 const DEFAULT_SITE_URL = 'https://7b-v3.pages.dev';
 
@@ -26,4 +26,5 @@ export default {
     }));
   }
 };
+
 
