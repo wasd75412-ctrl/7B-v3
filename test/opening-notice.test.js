@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { OPENING_NOTICE_PLAYER, newestPlayerSubscription, openingBookingMessage, openingBookingMessages, openingNoticeText, playerSubscriptions, rosterIdsNamed } from '../src/opening-notice.js';
+import { OPENING_NOTICE_PLAYER, newestPlayerSubscription, openingBookingMessage, openingBookingMessages, openingNoticeClaimSettled, openingNoticeTargets, openingNoticeText, playerSubscriptions, rosterIdsNamed } from '../src/opening-notice.js';
 import { openingRoomFromDocument } from '../netlify/functions/opening-notice.mjs';
 
 const handlerSource = readFileSync(new URL('../netlify/functions/opening-notice.mjs', import.meta.url), 'utf8');
@@ -20,6 +20,12 @@ test('opening notice names the slot and only the newest admin device',()=>{
   const stranger={playerId:'other',updatedAt:'2026-12-14T00:00:00.000Z',subscription:{endpoint:'https://push.example/other'}};
   assert.equal(newestPlayerSubscription([early,stranger,latest],['admin','same']),latest);
   assert.deepEqual(playerSubscriptions([early,stranger,latest],['admin','same']),[latest,early]);
+  const claimed={playerId:'',clientHash:'hash-admin',updatedAt:'2026-12-15T00:00:00.000Z',subscription:{endpoint:'https://push.example/claimed'}};
+  const namedRoster=[{id:'admin',name:'建昱',ownerHashes:['hash-admin']},{id:'other',name:'小球員',ownerHash:'hash-other'}];
+  assert.deepEqual(openingNoticeTargets([early,stranger,claimed],namedRoster),[claimed,early]);
+  assert.equal(openingNoticeClaimSettled({sent:2,sentAt:'2026-12-19T00:00:00.000Z'}),true);
+  assert.equal(openingNoticeClaimSettled({claimedAt:'2026-12-19T00:00:00.000Z'},Date.parse('2026-12-19T00:01:00.000Z')),true);
+  assert.equal(openingNoticeClaimSettled({claimedAt:'2026-12-19T00:00:00.000Z'},Date.parse('2026-12-19T00:03:00.000Z')),false);
 });
 
 test('opening booking sentence follows the slot headcount',()=>{
@@ -44,11 +50,14 @@ test('opening notice is claimed once and sent only after the server recounts the
   assert.match(pagesSource,/import openingNotice from '\.\.\/\.\.\/\.\.\/netlify\/functions\/opening-notice\.mjs'/);
   assert.match(pagesSource,/'opening-notice': openingNotice/);
   assert.match(handlerSource,/onlyIfNew:true/);
-  assert.match(handlerSource,/OPENING_NOTICE_PLAYER/);
-  assert.match(handlerSource,/playerSubscriptions/);
-  assert.match(handlerSource,/opening-notice\/v3\//);
-  assert.match(handlerSource,/await store\.delete\(claimKey\)/);
+  assert.match(handlerSource,/openingNoticeTargets/);
+  assert.match(handlerSource,/opening-notice\/v4/);
+  assert.match(handlerSource,/await blobStore\.delete\(claimKey\)/);
   assert.match(handlerSource,/page=poll/);
+  assert.match(handlerSource,/mask\.fieldPaths=schedulePoll/);
+  assert.match(handlerSource,/request\.method==='GET'/);
+  const reminderSource=readFileSync(new URL('../netlify/functions/poll-deadline-reminder.mjs', import.meta.url), 'utf8');
+  assert.match(reminderSource,/scanOpeningNotices/);
   const room=openingRoomFromDocument({fields:{
     roster:{arrayValue:{values:[{mapValue:{fields:{id:{stringValue:'admin'},name:{stringValue:'建昱'}}}}]}},
     schedulePoll:{mapValue:{fields:{options:{arrayValue:{values:[{mapValue:{fields:{id:{stringValue:'wed'},date:{stringValue:'2026-12-16'}}}}]}}}}}
@@ -56,6 +65,11 @@ test('opening notice is claimed once and sent only after the server recounts the
   assert.equal(room.roster[0].name,'建昱');
   assert.equal(room.schedulePoll.options[0].id,'wed');
 });
+
+
+
+
+
 
 
 
