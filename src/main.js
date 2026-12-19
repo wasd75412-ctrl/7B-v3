@@ -2349,7 +2349,6 @@ function applyState(data){
   checkBirthdayWish();checkAchievementUnlocks();
   if(restoreLedger)saveSoon();
   resumeUnappliedOfficialStart();
-  queueOpeningNoticeSync();
   // Receiving a room snapshot must never publish its fallback match back into liveScore.
 }
 // The Android app pauses WebView timers while recording, and Firestore delivers every snapshot through

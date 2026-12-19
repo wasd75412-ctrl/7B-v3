@@ -1,6 +1,5 @@
 import { getBlobStore as getStore } from './lib/blob-store.mjs';
 import { PUSH_STORE, isExpiredSubscriptionError, allRoomSubscriptions, configureWebPush, jsonResponse, pushFailure, sendWebPush } from './lib/push-shared.mjs';
-import { scanOpeningNotices } from './opening-notice.mjs';
 
 const FIREBASE_PROJECT='badminton-7a1c3';
 const FIREBASE_API_KEY='AIzaSyBrakbTPK7UqEChPBI6pM8-i03IcLq0IvM';
@@ -84,7 +83,6 @@ export default async()=>{
     }
   }
   const result={ok:true,checked,sent,removed,failed,failures};
-  try{result.opening=await scanOpeningNotices()}catch(error){console.error('Opening notice scan failed',error);result.opening={ok:false,error:String(error?.message||error).slice(0,160)}}
   console.log('Poll reminder run',result);
   return jsonResponse(result);
 };

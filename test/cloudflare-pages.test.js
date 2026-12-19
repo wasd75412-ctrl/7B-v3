@@ -64,7 +64,7 @@ test('triggers the formerly Netlify-scheduled functions from a five-minute Worke
   assert.match(schedulerConfigSource, /main = "index\.js"/);
   assert.match(schedulerConfigSource, /crons = \["\*\/5 \* \* \* \*"\]/);
   assert.match(schedulerConfigSource, /SITE_URL = "https:\/\/7b-v3\.pages\.dev"/);
-  assert.deepEqual(SCHEDULED_FUNCTIONS, ['weekly-poll', 'poll-deadline-reminder', 'packing-reminder', 'opening-notice']);
+  assert.deepEqual(SCHEDULED_FUNCTIONS, ['weekly-poll', 'poll-deadline-reminder', 'packing-reminder']);
   for(const name of SCHEDULED_FUNCTIONS)assert.match(pagesFunctionSource, new RegExp(`'${name}': `));
   const calls = [];
   const results = await runScheduledFunctions({ SITE_URL: 'https://7b-v3.pages.dev/' }, async url => {
@@ -73,7 +73,7 @@ test('triggers the formerly Netlify-scheduled functions from a five-minute Worke
     return new Response('{"ok":true}', { status: url.endsWith('/weekly-poll') ? 500 : 200 });
   });
   assert.deepEqual(calls, SCHEDULED_FUNCTIONS.map(name => `https://7b-v3.pages.dev/api/functions/${name}`));
-  assert.deepEqual(results.map(result => result.status), [500, 200, 0, 200]);
+  assert.deepEqual(results.map(result => result.status), [500, 200, 0]);
 });
 
 test('declares the Cloudflare Pages build output and Node compatibility', () => {
@@ -84,6 +84,8 @@ test('declares the Cloudflare Pages build output and Node compatibility', () => 
   assert.match(wranglerSource, /\[\[env\.production\.kv_namespaces\]\][\s\S]*binding = "SEVEN_B_BLOBS"[\s\S]*id = "139d657934a541819ec6d56ae27933d4"/);
   assert.match(wranglerSource, /\[\[env\.preview\.kv_namespaces\]\][\s\S]*binding = "SEVEN_B_BLOBS"[\s\S]*id = "139d657934a541819ec6d56ae27933d4"/);
 });
+
+
 
 
 
