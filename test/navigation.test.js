@@ -436,9 +436,13 @@ test('offers ending today session at the bottom right of the finished match page
 test('lays out finished-match primary actions below teams and returns close to court',()=>{
   assert.match(html,/class="result-tools"><button id="resultGenderGrouping"[\s\S]*?id="shuffleNext"[\s\S]*?id="resultReturnShuttle"[\s\S]*?id="resultUseShuttle"[\s\S]*?id="closeResult"/);
   assert.match(html,/class="next-grid"[\s\S]*?class="result-main-actions host-only"><button id="undoFinishedMatch"[^>]*>撤銷上一分<\/button><button id="startNextPractice"[^>]*>練習賽<\/button><button id="startNext"[^>]*>下一場<\/button>/);
+  assert.match(html,/id="endMatchBtn"[^>]*>結束比賽<\/button>/);
   assert.match(styles,/#resultModal \.result-main-actions \.btn\{[^}]*min-height:72px[^}]*font-size:1\.3rem/);
+  assert.match(styles,/#resultModal \.result-end-match\{[^}]*width:100%/);
   assert.match(styles,/#resultModal \.result-tools \.btn\{[^}]*min-width:58px[^}]*min-height:54px/);
-  assert.match(mainSource,/\$\('closeResult'\)\.onclick=async\(\)=>\{[\s\S]*?scoreViewRequested=false;[\s\S]*?await exitScoreFullscreen\(\);[\s\S]*?renderScore\(\);[\s\S]*?page\(3\)/);
+  assert.match(mainSource,/async function returnFromResultToCourt\(\)\{[\s\S]*?scoreViewRequested=false;[\s\S]*?await exitScoreFullscreen\(\);[\s\S]*?renderScore\(\);[\s\S]*?page\(3\)/);
+  assert.match(mainSource,/\$\('closeResult'\)\.onclick=returnFromResultToCourt/);
+  assert.match(mainSource,/\$\('endMatchBtn'\)\.onclick=returnFromResultToCourt/);
 });
 
 test('opens backup center from the more menu',()=>{
@@ -659,6 +663,7 @@ test('waits for host player edits to sync before reporting success',()=>{
   const saveEditSource=mainSource.match(/async function saveEdit\(\)\{[\s\S]*?\n\}/)?.[0]||'';
   assert.match(saveEditSource,/if\(isHost\)\{Object\.assign\(p,updated\);renderAll\(\);await saveNow\(\)\}/);
 });
+
 
 
 

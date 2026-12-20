@@ -4384,14 +4384,16 @@ $('shuffleNext').onclick=()=>{
 $('formatDoubles').onclick=()=>setMatchFormat('doubles');
 $('formatSingles').onclick=()=>setMatchFormat('singles');
 $('statsFormat').onchange=renderStats;
-$('closeResult').onclick=async()=>{
+async function returnFromResultToCourt(){
   dismissedResultKey=currentResultKey();
   $('resultModal').classList.add('hidden');
   scoreViewRequested=false;
   await exitScoreFullscreen();
   renderScore();
   page(3);
-};
+}
+$('closeResult').onclick=returnFromResultToCourt;
+$('endMatchBtn').onclick=returnFromResultToCourt;
 $('returnPreviousMatch').onclick=returnToPreviousMatch;
 $('undoFinishedMatch').onclick=()=>{if(state.match.rallies.length)performScoreRemoteAction('undo',{announce:false})};
 $('closeAchievement').onclick=closeAchievement;$('closeBirthdayWish').onclick=closeBirthdayWish;
