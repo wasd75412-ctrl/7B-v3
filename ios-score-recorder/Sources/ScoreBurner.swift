@@ -17,13 +17,11 @@ enum ScoreBurner {
         let asset = AVURLAsset(url: source)
         let group = DispatchGroup()
         group.enter()
-        var output: URL?
         asset.loadValuesAsynchronously(forKeys: ["tracks", "duration"]) {
-            output = burn(asset, samples: samples, progress: progress)
             group.leave()
         }
         group.wait()
-        return output
+        return burn(asset, samples: samples, progress: progress)
     }
 
     private static func ready(_ asset: AVAsset) -> Bool {
@@ -38,7 +36,7 @@ enum ScoreBurner {
         guard duration.isFinite, duration > 0.05 else { return nil }
         guard let composition = uprightComposition(asset, videoTrack: videoTrack) else { return nil }
         let canvas = composition.renderSize
-        let overlays = boardOverlays(samples, canvas: canvas)
+        let overlays = preparedOverlays(samples, canvas: canvas)
         guard !overlays.isEmpty else { return nil }
 
         let outputURL = FileManager.default.temporaryDirectory.appendingPathComponent("7b-score-burn-\(UUID().uuidString).mp4")
@@ -47,7 +45,9 @@ enum ScoreBurner {
         writer.shouldOptimizeForNetworkUse = true
 
         let videoSettings: [String: Any] = [
-            kCVPixelBufferPixelFormatTypeKey as String: NSNumber(value: kCVPixelFormatType_32BGRA)
+            kCVPixelBufferPixelFormatTypeKey as String: NSNumber(value: kCVPixelFormatType_32BGRA),
+            kCVPixelBufferIOSurfacePropertiesKey as String: [String: Any](),
+            kCVPixelBufferMetalCompatibilityKey as String: true
         ]
         let videoOutput = AVAssetReaderVideoCompositionOutput(videoTracks: [videoTrack], videoSettings: videoSettings)
         videoOutput.videoComposition = composition
@@ -68,7 +68,8 @@ enum ScoreBurner {
             kCVPixelBufferPixelFormatTypeKey as String: NSNumber(value: kCVPixelFormatType_32BGRA),
             kCVPixelBufferWidthKey as String: NSNumber(value: Int(canvas.width)),
             kCVPixelBufferHeightKey as String: NSNumber(value: Int(canvas.height)),
-            kCVPixelBufferIOSurfacePropertiesKey as String: [String: Any]()
+            kCVPixelBufferIOSurfacePropertiesKey as String: [String: Any](),
+            kCVPixelBufferMetalCompatibilityKey as String: true
         ])
 
         var audioOutput: AVAssetReaderTrackOutput?
@@ -107,50 +108,58 @@ enum ScoreBurner {
             var videoDone = false
             var audioDone = audioInput == nil
             var lastVideo = CMTime.negativeInfinity
-            while !videoDone || !audioDone {
-                if writer.status == .failed || reader.status == .failed {
-                    state.fail()
-                    break
-                }
-                var progressed = false
-                if !videoDone, videoInput.isReadyForMoreMediaData {
-                    progressed = true
-                    if let sample = videoOutput.copyNextSampleBuffer() {
-                        guard let source = CMSampleBufferGetImageBuffer(sample) else {
-                            state.fail()
-                            break
-                        }
-                        let time = CMSampleBufferGetPresentationTimeStamp(sample)
-                        guard time.isValid, CMTimeCompare(time, lastVideo) == 1, let burned = stamp(source, pool: pool, overlay: overlayImage(overlays, at: CMTimeGetSeconds(time))) else {
-                            state.fail()
-                            break
-                        }
-                        lastVideo = time
-                        if !adaptor.append(burned, withPresentationTime: time) {
-                            state.fail()
-                            break
-                        }
-                        let fraction = min(0.99, max(0, CMTimeGetSeconds(time) / duration))
-                        state.report(fraction, progress)
-                    } else {
-                        videoInput.markAsFinished()
-                        videoDone = true
+            var stop = false
+            while !stop && (!videoDone || !audioDone) {
+                autoreleasepool {
+                    if writer.status == .failed || reader.status == .failed {
+                        state.fail()
+                        stop = true
+                        return
                     }
-                }
-                if !audioDone, let audioInput, let audioOutput, audioInput.isReadyForMoreMediaData {
-                    progressed = true
-                    if let sample = audioOutput.copyNextSampleBuffer() {
-                        if !audioInput.append(sample) {
-                            state.fail()
-                            break
+                    var progressed = false
+                    if !videoDone, videoInput.isReadyForMoreMediaData {
+                        progressed = true
+                        if let sample = videoOutput.copyNextSampleBuffer() {
+                            guard let source = CMSampleBufferGetImageBuffer(sample) else {
+                                state.fail()
+                                stop = true
+                                return
+                            }
+                            let time = CMSampleBufferGetPresentationTimeStamp(sample)
+                            guard time.isValid, CMTimeCompare(time, lastVideo) == 1, let burned = stamp(source, pool: pool, overlay: overlayImage(overlays, at: CMTimeGetSeconds(time))) else {
+                                state.fail()
+                                stop = true
+                                return
+                            }
+                            lastVideo = time
+                            if !adaptor.append(burned, withPresentationTime: time) {
+                                state.fail()
+                                stop = true
+                                return
+                            }
+                            let fraction = min(0.99, max(0, CMTimeGetSeconds(time) / duration))
+                            state.report(fraction, progress)
+                        } else {
+                            videoInput.markAsFinished()
+                            videoDone = true
                         }
-                    } else {
-                        audioInput.markAsFinished()
-                        audioDone = true
                     }
-                }
-                if !progressed {
-                    Thread.sleep(forTimeInterval: 0.002)
+                    if !audioDone, let audioInput, let audioOutput, audioInput.isReadyForMoreMediaData {
+                        progressed = true
+                        if let sample = audioOutput.copyNextSampleBuffer() {
+                            if !audioInput.append(sample) {
+                                state.fail()
+                                stop = true
+                                return
+                            }
+                        } else {
+                            audioInput.markAsFinished()
+                            audioDone = true
+                        }
+                    }
+                    if !progressed {
+                        Thread.sleep(forTimeInterval: 0.002)
+                    }
                 }
             }
             if lastVideo == CMTime.negativeInfinity { state.fail() }
@@ -178,8 +187,11 @@ enum ScoreBurner {
         guard CVPixelBufferPoolCreatePixelBuffer(kCFAllocatorDefault, pool, &destination) == kCVReturnSuccess,
               let destination else { return nil }
         let frame = CIImage(cvPixelBuffer: source)
-        let combined = overlay.composited(over: frame).cropped(to: frame.extent)
-        context.render(combined, to: destination, bounds: frame.extent, colorSpace: CGColorSpaceCreateDeviceRGB())
+        let bounds = CGRect(x: 0, y: 0, width: CVPixelBufferGetWidth(destination), height: CVPixelBufferGetHeight(destination))
+        guard Int(frame.extent.width.rounded()) == Int(bounds.width),
+              Int(frame.extent.height.rounded()) == Int(bounds.height) else { return nil }
+        let combined = overlay.composited(over: frame).cropped(to: bounds)
+        context.render(combined, to: destination, bounds: bounds, colorSpace: CGColorSpaceCreateDeviceRGB())
         return destination
     }
 
@@ -239,6 +251,15 @@ enum ScoreBurner {
     private struct Overlay {
         var until: TimeInterval
         var image: CIImage
+    }
+
+    private static func preparedOverlays(_ samples: [ScoreSample], canvas: CGSize) -> [Overlay] {
+        if Thread.isMainThread { return boardOverlays(samples, canvas: canvas) }
+        var overlays: [Overlay] = []
+        DispatchQueue.main.sync {
+            overlays = boardOverlays(samples, canvas: canvas)
+        }
+        return overlays
     }
 
     private static func boardOverlays(_ samples: [ScoreSample], canvas: CGSize) -> [Overlay] {
