@@ -76,3 +76,11 @@ test('iPhone opens past yesterday\'s clip and saves a YouTube mp4', () => {
   assert.match(burner, /shouldOptimizeForNetworkUse = true/);
   assert.match(burner, /lastVideo == CMTime\.negativeInfinity/);
 });
+
+test('iPhone save releases each scored frame and keeps the original clip if the burn fails', () => {
+  assert.match(burner, /autoreleasepool/);
+  assert.match(burner, /preparedOverlays/);
+  assert.match(burner, /DispatchQueue\.main\.sync/);
+  assert.match(burner, /kCVPixelBufferMetalCompatibilityKey/);
+  assert.match(recorder, /burned \?\? url/);
+});
