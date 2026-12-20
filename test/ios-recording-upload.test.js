@@ -69,3 +69,10 @@ test('iPhone save keeps the camera bitrate and draws a smaller scoreboard', () =
   assert.doesNotMatch(burner, /AVAssetExportPresetHighestQuality/);
   assert.doesNotMatch(burner, /AVVideoCompositionCoreAnimationTool/);
 });
+
+test('iPhone opens past yesterday\'s clip and saves a YouTube mp4', () => {
+  assert.match(queue, /entry\.videoId\.isEmpty && !RecordingTimeline\.sameDay/);
+  assert.match(burner, /fileType: \.mp4/);
+  assert.match(burner, /shouldOptimizeForNetworkUse = true/);
+  assert.match(burner, /lastVideo == CMTime\.negativeInfinity/);
+});

@@ -38,7 +38,7 @@ final class RootViewController: UIViewController, UITextFieldDelegate {
         view.isOpaque = true
 
         let version = UILabel()
-        version.text = "1.22"
+        version.text = "1.23"
         version.textColor = .white
         version.font = .boldSystemFont(ofSize: 28)
         version.textAlignment = .center
