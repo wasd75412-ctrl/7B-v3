@@ -82,5 +82,19 @@ test('iPhone save releases each scored frame and keeps the original clip if the 
   assert.match(burner, /preparedOverlays/);
   assert.match(burner, /DispatchQueue\.main\.sync/);
   assert.match(burner, /kCVPixelBufferMetalCompatibilityKey/);
-  assert.match(recorder, /burned \?\? url/);
+  assert.match(recorder, /RecordingVault\.keep/);
+  assert.match(recorder, /saveOriginalThenBurn/);
+  assert.match(recorder, /movieFragmentInterval = CMTime\(seconds: 10/);
+  assert.doesNotMatch(recorder, /movieFragmentInterval = \.invalid/);
+  assert.match(read('ios-score-recorder/Sources/RecordingVault.swift'), /photosSaved/);
+  assert.match(root, /RecordingVault\.recover\(\)/);
+});
+
+test('iPhone saves the original clip before burning scores or uploading', () => {
+  const persist = recorder.slice(recorder.indexOf('private func persist'), recorder.indexOf('private func exportSamples'));
+  assert.match(persist, /RecordingVault\.keep/);
+  assert.match(persist, /saveOriginalThenBurn/);
+  assert.ok(persist.indexOf('saveOriginalThenBurn') < persist.indexOf('ScoreBurner.export'));
+  assert.match(recorder, /func leaveIfIdle\(\) \{[\s\S]*stopSaving\(\)/);
+  assert.match(read('ios-score-recorder/Sources/RecorderViewController.swift'), /didEnterBackgroundNotification/);
 });

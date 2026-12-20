@@ -38,7 +38,7 @@ final class RootViewController: UIViewController, UITextFieldDelegate {
         view.isOpaque = true
 
         let version = UILabel()
-        version.text = "1.24"
+        version.text = "1.25"
         version.textColor = .white
         version.font = .boldSystemFont(ofSize: 28)
         version.textAlignment = .center
@@ -112,6 +112,7 @@ final class RootViewController: UIViewController, UITextFieldDelegate {
         RecordingUploadQueue.shared.onTimeline = { [weak self] text in self?.showTimeline(text) }
         showTimeline(RecordingUploadQueue.shared.visibleTimeline())
         RecordingUploadQueue.shared.resume(automatic: false)
+        RecordingVault.recover()
     }
 
     @objc private func linkTapped() {
