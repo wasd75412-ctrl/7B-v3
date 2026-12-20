@@ -83,9 +83,19 @@ final class RecordingUploadQueue {
     private func step(automatic: Bool) {
         let now = Self.millis(Date())
         lock.lock()
+        var markedOld = false
+        for index in entries.indices {
+            let entry = entries[index]
+            if entry.videoId.isEmpty && !RecordingTimeline.sameDay(startMs: entry.startMs, nowMs: now) && entry.message != "僅今日自動上傳" {
+                entries[index].message = "僅今日自動上傳"
+                markedOld = true
+            }
+        }
+        if markedOld { persist() }
         let index = entries.firstIndex { entry in
             if entry.playlistAdded && !entry.videoId.isEmpty { return false }
             if automatic && (entry.message == "今日上傳額度已滿" || entry.message == "上傳失敗") { return false }
+            if entry.videoId.isEmpty && !RecordingTimeline.sameDay(startMs: entry.startMs, nowMs: now) { return false }
             return true
         }
         lock.unlock()

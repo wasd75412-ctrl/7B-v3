@@ -41,9 +41,10 @@ enum ScoreBurner {
         let overlays = boardOverlays(samples, canvas: canvas)
         guard !overlays.isEmpty else { return nil }
 
-        let outputURL = FileManager.default.temporaryDirectory.appendingPathComponent("7b-score-burn-\(UUID().uuidString).mov")
+        let outputURL = FileManager.default.temporaryDirectory.appendingPathComponent("7b-score-burn-\(UUID().uuidString).mp4")
         guard let reader = try? AVAssetReader(asset: asset),
-              let writer = try? AVAssetWriter(outputURL: outputURL, fileType: .mov) else { return nil }
+              let writer = try? AVAssetWriter(outputURL: outputURL, fileType: .mp4) else { return nil }
+        writer.shouldOptimizeForNetworkUse = true
 
         let videoSettings: [String: Any] = [
             kCVPixelBufferPixelFormatTypeKey as String: NSNumber(value: kCVPixelFormatType_32BGRA)
@@ -115,18 +116,22 @@ enum ScoreBurner {
                 if !videoDone, videoInput.isReadyForMoreMediaData {
                     progressed = true
                     if let sample = videoOutput.copyNextSampleBuffer() {
-                        if let source = CMSampleBufferGetImageBuffer(sample) {
-                            let time = CMSampleBufferGetPresentationTimeStamp(sample)
-                            if time.isValid, CMTimeCompare(time, lastVideo) == 1, let burned = stamp(source, pool: pool, overlay: overlayImage(overlays, at: CMTimeGetSeconds(time))) {
-                                lastVideo = time
-                                if !adaptor.append(burned, withPresentationTime: time) {
-                                    state.fail()
-                                    break
-                                }
-                                let fraction = min(0.99, max(0, CMTimeGetSeconds(time) / duration))
-                                state.report(fraction, progress)
-                            }
+                        guard let source = CMSampleBufferGetImageBuffer(sample) else {
+                            state.fail()
+                            break
                         }
+                        let time = CMSampleBufferGetPresentationTimeStamp(sample)
+                        guard time.isValid, CMTimeCompare(time, lastVideo) == 1, let burned = stamp(source, pool: pool, overlay: overlayImage(overlays, at: CMTimeGetSeconds(time))) else {
+                            state.fail()
+                            break
+                        }
+                        lastVideo = time
+                        if !adaptor.append(burned, withPresentationTime: time) {
+                            state.fail()
+                            break
+                        }
+                        let fraction = min(0.99, max(0, CMTimeGetSeconds(time) / duration))
+                        state.report(fraction, progress)
                     } else {
                         videoInput.markAsFinished()
                         videoDone = true
@@ -148,6 +153,7 @@ enum ScoreBurner {
                     Thread.sleep(forTimeInterval: 0.002)
                 }
             }
+            if lastVideo == CMTime.negativeInfinity { state.fail() }
             if state.failed || writer.status == .failed || reader.status == .failed {
                 reader.cancelReading()
                 writer.cancelWriting()
