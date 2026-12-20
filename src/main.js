@@ -4392,8 +4392,23 @@ async function returnFromResultToCourt(){
   renderScore();
   page(3);
 }
+async function endFinishedMatchAndReturnToCourt(){
+  const m=state.match;
+  if(isHost&&!requestedAndroidRemote&&m?.active&&m.winner!==null){
+    rememberReplacedRemoteMatch();
+    state.match={...initialState().match,format:normalizeMatchFormat(m.format),syncEpoch:nextMatchEpoch(m),scorerDevice:scoreDeviceId};
+    state.matchRollback=null;
+    dismissedResultKey='';
+  }
+  $('resultModal').classList.add('hidden');
+  scoreViewRequested=false;
+  await exitScoreFullscreen();
+  if(isHost&&!requestedAndroidRemote)checkpointNewMatch();
+  renderAll();
+  page(3);
+}
 $('closeResult').onclick=returnFromResultToCourt;
-$('endMatchBtn').onclick=returnFromResultToCourt;
+$('endMatchBtn').onclick=endFinishedMatchAndReturnToCourt;
 $('returnPreviousMatch').onclick=returnToPreviousMatch;
 $('undoFinishedMatch').onclick=()=>{if(state.match.rallies.length)performScoreRemoteAction('undo',{announce:false})};
 $('closeAchievement').onclick=closeAchievement;$('closeBirthdayWish').onclick=closeBirthdayWish;
