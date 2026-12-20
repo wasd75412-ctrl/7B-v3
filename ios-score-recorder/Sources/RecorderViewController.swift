@@ -99,7 +99,12 @@ final class RecorderViewController: UIViewController {
         recorder.objectWillChange.receive(on: DispatchQueue.main).sink { [weak self] _ in self?.renderSoon() }.store(in: &cancellables)
         scores.start()
         recorder.start()
+        NotificationCenter.default.addObserver(self, selector: #selector(saveIfBackgrounded), name: UIApplication.didEnterBackgroundNotification, object: nil)
         render()
+    }
+
+    @objc private func saveIfBackgrounded() {
+        recorder?.stopSaving()
     }
 
     override func viewDidDisappear(_ animated: Bool) {

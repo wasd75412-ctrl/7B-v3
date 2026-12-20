@@ -20,6 +20,7 @@ final class MatchRecorder: NSObject, ObservableObject, AVCaptureFileOutputRecord
     private var recordAttempts = 0
     private var recordingQueued = false
     private var startedAt: Date?
+    private var originalSaved = false
     private var movieOrientation = UIInterfaceOrientation.landscapeRight
     private var marks: [(date: Date, board: Scoreboard)] = []
     var orientationWindow: () -> UIWindow? = { nil }
@@ -83,9 +84,10 @@ final class MatchRecorder: NSObject, ObservableObject, AVCaptureFileOutputRecord
     func leaveIfIdle() {
         queue.async { [weak self] in
             guard let self, intent == .none else { return }
-            intent = .discard
-            if output.isRecording { output.stopRecording() }
-            else { removePending() }
+            if output.isRecording || pendingURL != nil {
+                DispatchQueue.main.async { self.stopSaving() }
+                return
+            }
         }
     }
 
@@ -136,7 +138,7 @@ final class MatchRecorder: NSObject, ObservableObject, AVCaptureFileOutputRecord
     private func beginRecordingBody() {
         guard intent == .none, !output.isRecording, session.isRunning, recordAttempts < 2 else { return }
         recordAttempts += 1
-        output.movieFragmentInterval = .invalid
+        output.movieFragmentInterval = CMTime(seconds: 10, preferredTimescale: 600)
         let url = FileManager.default.temporaryDirectory.appendingPathComponent("7b-score-\(UUID().uuidString).mov")
         if let connection = output.connection(with: .video) {
             connection.isEnabled = true
@@ -220,7 +222,9 @@ final class MatchRecorder: NSObject, ObservableObject, AVCaptureFileOutputRecord
     }
 
     private func persist(_ url: URL) {
-        let task = UIApplication.shared.beginBackgroundTask(withName: "7b-save") {}
+        let task = UIApplication.shared.beginBackgroundTask(withName: "7b-save") { [weak self] in
+            self?.saveOriginalNow()
+        }
         let endTask = {
             if task != .invalid { UIApplication.shared.endBackgroundTask(task) }
         }
@@ -230,25 +234,67 @@ final class MatchRecorder: NSObject, ObservableObject, AVCaptureFileOutputRecord
                 return
             }
             if self.session.isRunning { self.session.stopRunning() }
+            let durable = RecordingVault.keep(url, roomId: self.roomId, startedAt: self.startedAt ?? Date())
+            self.pendingURL = durable
+            DispatchQueue.main.async {
+                self.status = "保存中…"
+                self.saveOriginalThenBurn(durable, done: endTask)
+            }
+        }
+    }
+
+    private func saveOriginalNow() {
+        queue.async { [weak self] in
+            guard let self, let url = self.pendingURL, !self.originalSaved else { return }
+            DispatchQueue.main.async { self.savePhoto(url) { saved in
+                if saved { self.originalSaved = true; RecordingVault.markPhotosSaved(url) }
+            } }
+        }
+    }
+
+    private func saveOriginalThenBurn(_ url: URL, done: @escaping () -> Void) {
+        savePhoto(url) { [weak self] saved in
+            guard let self else { done(); return }
+            guard saved else {
+                done()
+                return
+            }
+            self.originalSaved = true
+            RecordingVault.markPhotosSaved(url)
             let samples = self.exportSamples()
             DispatchQueue.global(qos: .userInitiated).async { [weak self] in
                 let burned = ScoreBurner.export(source: url, samples: samples) { fraction in
                     let percent = Int((fraction * 100).rounded())
                     DispatchQueue.main.async { self?.status = "寫入比分 \(percent)%" }
                 }
-                let file = burned ?? url
-                if burned != nil { try? FileManager.default.removeItem(at: url) }
-                self?.queue.async { self?.pendingURL = file }
                 DispatchQueue.main.async {
                     guard let self else {
-                        endTask()
+                        done()
                         return
                     }
-                    self.status = "保存中…"
-                    self.savePhoto(file, done: endTask)
+                    if let burned {
+                        self.savePhoto(burned) { _ in
+                            self.finishSaved(original: url, upload: burned)
+                            done()
+                        }
+                    } else {
+                        self.finishSaved(original: url, upload: url)
+                        done()
+                    }
                 }
             }
         }
+    }
+
+    private func finishSaved(original: URL, upload: URL) {
+        let started = startedAt ?? Date()
+        let copy = FileManager.default.temporaryDirectory.appendingPathComponent("7b-upload-\(UUID().uuidString).\(upload.pathExtension)")
+        try? FileManager.default.copyItem(at: upload, to: copy)
+        RecordingUploadQueue.shared.take(file: copy, roomId: roomId, startedAt: started, endedAt: Date())
+        if upload != original { try? FileManager.default.removeItem(at: upload) }
+        RecordingVault.remove(original)
+        queue.async { [weak self] in self?.pendingURL = nil }
+        DispatchQueue.main.async { self.finished = true }
     }
 
     private func exportSamples() -> [ScoreSample] {
@@ -270,9 +316,9 @@ final class MatchRecorder: NSObject, ObservableObject, AVCaptureFileOutputRecord
         return samples
     }
 
-    private func savePhoto(_ url: URL, done: @escaping () -> Void) {
+    private func savePhoto(_ url: URL, done: @escaping (Bool) -> Void) {
         PHPhotoLibrary.requestAuthorization(for: .addOnly) { [weak self] allowed in
-            guard let self else { done(); return }
+            guard let self else { done(false); return }
             guard allowed == .authorized || allowed == .limited else {
                 self.queue.async { [weak self] in
                     self?.intent = .none
@@ -283,28 +329,22 @@ final class MatchRecorder: NSObject, ObservableObject, AVCaptureFileOutputRecord
                     self.status = "尚未保存"
                     self.present("需要允許加入照片的權限。")
                 }
-                done()
+                done(false)
                 return
             }
             PHPhotoLibrary.shared().performChanges({
                 PHAssetChangeRequest.creationRequestForAssetFromVideo(atFileURL: url)
             }) { [weak self] success, _ in
-                guard let self else { done(); return }
-                if success {
-                    let started = self.startedAt ?? Date()
-                    RecordingUploadQueue.shared.take(file: url, roomId: self.roomId, startedAt: started, endedAt: Date())
-                    self.queue.async { [weak self] in self?.pendingURL = nil }
-                    DispatchQueue.main.async { self.finished = true }
-                } else {
+                guard let self else { done(false); return }
+                if !success {
                     self.queue.async { [weak self] in self?.intent = .none }
                     DispatchQueue.main.async {
                         self.busy = false
                         self.status = "影片保存失敗"
-                        self.finished = true
                         self.present("影片保存失敗")
                     }
                 }
-                done()
+                done(success)
             }
         }
     }
