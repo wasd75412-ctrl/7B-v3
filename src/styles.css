@@ -5108,6 +5108,7 @@ body>#birthdayWishModal .birthday-wish-card{
 #resultModal .result-tools .btn{min-width:58px;min-height:54px;padding:10px 14px;font-size:1.18rem}
 #resultModal .result-main-actions{display:grid;grid-template-columns:1fr 1fr 1fr;gap:14px;margin-top:18px}
 #resultModal .result-main-actions .btn{min-height:72px;padding:16px 22px;font-size:1.3rem}
+#resultModal .result-end-match{display:block;width:100%;min-height:64px;margin-top:12px;padding:14px 22px;font-size:1.2rem}
 #resultModal .result-shuttle{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-top:14px;padding:10px 14px;border:1px solid rgba(255,255,255,.16);border-radius:14px;background:rgba(255,255,255,.06);font-weight:900}
 #resultModal .result-shuttle.is-off{display:none}
 #resultModal .result-shuttle label{display:flex;align-items:center;gap:8px;margin:0}
@@ -5121,7 +5122,7 @@ body>#birthdayWishModal .birthday-wish-card{
 #resultModal .slot{border-color:#b8c9d8;background:#fff}
 #resultModal .slot select{border-color:#9fb3c5;background:#fff;color:#102f49;-webkit-text-fill-color:#102f49}
 #resultModal .slot option{background:#fff;color:#102f49}
-@media(max-width:680px){#resultModal .result-card{padding:16px}#resultModal .result-topbar{gap:10px;margin-bottom:14px}#resultModal .result-tools{gap:6px}#resultModal .result-tools .btn{min-width:50px;min-height:50px;padding:8px 10px}#resultModal .result-main-actions{grid-template-columns:1fr;gap:10px}#resultModal .result-main-actions .btn{min-height:64px;font-size:1.18rem}}
+@media(max-width:680px){#resultModal .result-card{padding:16px}#resultModal .result-topbar{gap:10px;margin-bottom:14px}#resultModal .result-tools{gap:6px}#resultModal .result-tools .btn{min-width:50px;min-height:50px;padding:8px 10px}#resultModal .result-main-actions{grid-template-columns:1fr;gap:10px}#resultModal .result-main-actions .btn{min-height:64px;font-size:1.18rem}#resultModal .result-end-match{min-height:60px;font-size:1.12rem}}
 
 /* BCM 2.6.30 — keep the 7B artwork edge clean without a white icon frame. */
 .splash-logo,#app .top .brand-logo,#landing .landing-brand img{border:0!important;outline:0!important}
