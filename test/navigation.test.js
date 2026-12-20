@@ -442,7 +442,9 @@ test('lays out finished-match primary actions below teams and returns close to c
   assert.match(styles,/#resultModal \.result-tools \.btn\{[^}]*min-width:58px[^}]*min-height:54px/);
   assert.match(mainSource,/async function returnFromResultToCourt\(\)\{[\s\S]*?scoreViewRequested=false;[\s\S]*?await exitScoreFullscreen\(\);[\s\S]*?renderScore\(\);[\s\S]*?page\(3\)/);
   assert.match(mainSource,/\$\('closeResult'\)\.onclick=returnFromResultToCourt/);
-  assert.match(mainSource,/\$\('endMatchBtn'\)\.onclick=returnFromResultToCourt/);
+  assert.match(mainSource,/\$\('endMatchBtn'\)\.onclick=endFinishedMatchAndReturnToCourt/);
+  assert.match(mainSource,/async function endFinishedMatchAndReturnToCourt\(\)\{[\s\S]*?m\.winner!==null[\s\S]*?state\.match=\{\.\.\.initialState\(\)\.match,format:normalizeMatchFormat\(m\.format\),syncEpoch:nextMatchEpoch\(m\),scorerDevice:scoreDeviceId\}[\s\S]*?checkpointNewMatch\(\)[\s\S]*?page\(3\)/);
+  assert.doesNotMatch(mainSource,/async function endFinishedMatchAndReturnToCourt\(\)\{[\s\S]*?state\.history/);
 });
 
 test('opens backup center from the more menu',()=>{
