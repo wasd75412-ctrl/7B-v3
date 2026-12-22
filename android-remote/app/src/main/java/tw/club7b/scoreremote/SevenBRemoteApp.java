@@ -8,6 +8,10 @@ public final class SevenBRemoteApp extends Application {
         super.onCreate();
         ErrorLog.install(this);
         YouTubeUploadScheduler.scheduleIfPending(this);
-        new Thread(() -> RecordingUploadStore.repairLargeFiles(this), "mp4-repair").start();
+        new Thread(() -> {
+            RecordingUploadStore.repairLargeFiles(this);
+            InterruptedRecording.recover(this);
+        }, "mp4-repair").start();
     }
 }
+

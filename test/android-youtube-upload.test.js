@@ -41,6 +41,7 @@ test('uploads on Wi-Fi that is not a personal hotspot',()=>{
   assert.match(scheduler,/addTransportType\(NetworkCapabilities\.TRANSPORT_WIFI\)/);
   assert.doesNotMatch(scheduler,/NET_CAPABILITY_NOT_METERED/);
   assert.match(read(`${javaDir}SevenBRemoteApp.java`),/YouTubeUploadScheduler\.scheduleIfPending\(this\)/);
+  assert.match(read(`${javaDir}SevenBRemoteApp.java`),/InterruptedRecording\.recover\(this\)/);
   assert.match(scheduler,/ExistingPeriodicWorkPolicy\.UPDATE/);
   assert.match(scheduler,/PeriodicWorkRequest\.Builder\(YouTubeUploadWorker\.class, 15, TimeUnit\.MINUTES\)/);
   assert.match(recordings,/連上 Wi-Fi 自動上傳今日影片/);
@@ -62,7 +63,7 @@ test('uploads unlisted videos titled by date with the timeline as description',(
   assert.match(uploader,/uploadType=resumable/);
   assert.match(uploader,/videos\?part=snippet/);
   assert.match(worker,/entry\.title = RecordingTimeline\.title\(entry\.startMs, RecordingUploadStore\.ordinal\(context, entry\)\);/);
-  assert.match(worker,/if \(!RecordingTimeline\.hasGameChapter\(entry\.description\)\) entry\.description = timeline\(entry\);/);
+  assert.match(worker,/if \(!RecordingTimeline\.hasGameChapter\(entry\.description\)\) \{[\s\S]*?built\.historyFailed[\s\S]*?比賽紀錄讀取失敗[\s\S]*?entry\.description = built\.text;/);
   assert.doesNotMatch(read(`${javaDir}RecordingUploadStore.java`),/hasValidChapters/);
   assert.match(worker,/gameCount\(fresh\) < RecordingTimeline\.gameCount\(entry\.description\)\) return;/);
   assert.match(worker,/MatchHistoryRooms\.load\(\s*BackgroundScoreController\.firestore\(getApplicationContext\(\)\), entry\.roomId, entry\.startMs\)/);

@@ -82,7 +82,14 @@ public final class YouTubeUploadWorker extends Worker {
                 if (entry.title.isEmpty()) {
                     entry.title = RecordingTimeline.title(entry.startMs, RecordingUploadStore.ordinal(context, entry));
                 }
-                if (!RecordingTimeline.hasGameChapter(entry.description)) entry.description = timeline(entry);
+                if (!RecordingTimeline.hasGameChapter(entry.description)) {
+                    TimelineText built = timeline(entry);
+                    if (built.historyFailed) {
+                        mark(entry, RecordingUploadStore.Status.WAITING, "比賽紀錄讀取失敗");
+                        return;
+                    }
+                    entry.description = built.text;
+                }
                 if (!entry.audioBalanced) {
                     RecordingAudioBalance.Outcome audio = RecordingAudioBalance.balance(context, Uri.parse(entry.uri));
                     String next = audio.uri.toString();
@@ -190,7 +197,9 @@ public final class YouTubeUploadWorker extends Worker {
 
     private void refreshTimeline(RecordingUploadStore.Entry entry, YouTubeAuth auth) {
         try {
-            String fresh = timeline(entry);
+            TimelineText built = timeline(entry);
+            if (built.historyFailed) return;
+            String fresh = built.text;
             if (!RecordingTimeline.hasGameChapter(fresh) || fresh.equals(entry.description)) return;
             if (RecordingTimeline.gameCount(fresh) < RecordingTimeline.gameCount(entry.description)) return;
             Context context = getApplicationContext();
@@ -209,19 +218,33 @@ public final class YouTubeUploadWorker extends Worker {
         }
     }
 
-    private String timeline(RecordingUploadStore.Entry entry) {
+    private TimelineText timeline(RecordingUploadStore.Entry entry) {
         Map<String, Object> room = new HashMap<>();
+        boolean historyFailed = false;
         if (!entry.roomId.isEmpty()) {
             try {
                 Map<String, Object> loaded = Tasks.await(MatchHistoryRooms.load(
-                        BackgroundScoreController.firestore(getApplicationContext()), entry.roomId, entry.startMs), 30, TimeUnit.SECONDS);
+                        BackgroundScoreController.firestore(getApplicationContext()), entry.roomId, entry.startMs), 60, TimeUnit.SECONDS);
                 if (loaded != null) room = loaded;
+                else historyFailed = true;
             } catch (Exception error) {
+                historyFailed = true;
                 Log.w("7BYouTube", "Could not load match history", error);
                 ErrorLog.record(getApplicationContext(), "youtube", "比賽紀錄讀取失敗", error);
             }
         }
-        return RecordingTimeline.timeline(RecordingTimeline.matchesFromRoom(room), entry.startMs, entry.endMs, entry.pauses);
+        return new TimelineText(
+                RecordingTimeline.timeline(RecordingTimeline.matchesFromRoom(room), entry.startMs, entry.endMs, entry.pauses),
+                historyFailed);
+    }
+
+    private static final class TimelineText {
+        final String text;
+        final boolean historyFailed;
+        TimelineText(String text, boolean historyFailed) {
+            this.text = text;
+            this.historyFailed = historyFailed;
+        }
     }
 
     private interface TokenCall<T> {

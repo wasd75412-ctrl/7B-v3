@@ -110,6 +110,7 @@ final class RecordingUploadStore {
         Entry entry = newEntry(uri, roomId, startMs, endMs, pauses);
         if (entry == null) return false;
         List<Entry> entries = read(context);
+        if (alreadyQueued(entries, entry.uri, startMs)) return true;
         entries.add(0, entry);
         while (entries.size() > MAX_ENTRIES) entries.remove(entries.size() - 1);
         write(context, entries);
@@ -150,6 +151,15 @@ final class RecordingUploadStore {
         entry.endMs = endMs;
         if (pauses != null) entry.pauses = new ArrayList<>(pauses);
         return entry;
+    }
+
+    static boolean alreadyQueued(List<Entry> entries, String uri, long startMs) {
+        if (entries == null) return false;
+        for (Entry entry : entries) {
+            if (uri != null && !uri.isEmpty() && uri.equals(entry.uri)) return true;
+            if (startMs > 0L && Math.abs(entry.startMs - startMs) <= 2_000L) return true;
+        }
+        return false;
     }
 
     static synchronized List<Entry> all(Context context) {

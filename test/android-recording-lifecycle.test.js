@@ -87,13 +87,13 @@ test('keeps recording controls above Android system bars with reliable touch tar
 });
 
 test('publishes the earliest recording start and retries when that write fails',()=>{
-  assert.match(camera,/event instanceof VideoRecordEvent\.Start\) \{\s*broadcastFileStartedAt = System\.currentTimeMillis\(\);\s*pauses\.clear\(\);\s*RecordingUploadStore\.rememberRecordingStart\(this, broadcastFileStartedAt\);\s*publishRecordingStart\(\);/);
+  assert.match(camera,/event instanceof VideoRecordEvent\.Start\) \{\s*broadcastFileStartedAt = System\.currentTimeMillis\(\);\s*pauses\.clear\(\);\s*RecordingUploadStore\.rememberRecordingStart\(this, broadcastFileStartedAt\);\s*InterruptedRecording\.begin\(this, null, broadcastDisplayName,\s*broadcastFileStartedAt, RemoteSessionStore\.getSession\(this\)\.roomId\);\s*publishRecordingStart\(\);/);
   assert.match(camera,/markBroadcastRecordingStarted\(startedAt/);
   assert.match(camera,/RecordingUploadStore\.markRecordingStartPublished\(this, startedAt\)/);
   assert.match(camera,/handler\.postDelayed\(retryRecordingStart, 15_000L\)/);
   assert.match(camera,/handler\.removeCallbacks\(retryRecordingStart\)/);
   assert.doesNotMatch(camera,/broadcastStartReported/);
-  assert.match(source,/scheduleIfPending\(this\);\s*new BackgroundScoreController\(this\)\.publishRememberedRecordingStart\(\)/);
+  assert.match(source,/scheduleIfPending\(this\);\s*InterruptedRecording\.recoverAsync\(this\);\s*new BackgroundScoreController\(this\)\.publishRememberedRecordingStart\(\)/);
 });
 
 test('queues every saved broadcast file for YouTube upload with its own start time',()=>{
@@ -110,7 +110,7 @@ test('aligns the video to the microphone clock before a saved file is queued for
 test('uploads start only after the recording screen closes',()=>{
   assert.match(camera,/static boolean isRecordingSessionOpen\(\) \{\s*return OPEN_SESSIONS\.get\(\) > 0;/);
   assert.match(camera,/sessionCounted = true;\s*OPEN_SESSIONS\.incrementAndGet\(\);/);
-  assert.match(camera,/OPEN_SESSIONS\.decrementAndGet\(\);[\s\S]*?savedRecordingExecutor\.execute\(\(\) -> YouTubeUploadScheduler\.scheduleIfPending\(app\)\);\s*savedRecordingExecutor\.shutdown\(\);/);
+  assert.match(camera,/OPEN_SESSIONS\.decrementAndGet\(\);[\s\S]*?savedRecordingExecutor\.execute\(\(\) -> \{\s*InterruptedRecording\.recover\(app\);\s*YouTubeUploadScheduler\.scheduleIfPending\(app\);\s*\}\);\s*savedRecordingExecutor\.shutdown\(\);/);
 });
 
 test('pauses and resumes the broadcast recording and keeps pauses out of the timeline',()=>{

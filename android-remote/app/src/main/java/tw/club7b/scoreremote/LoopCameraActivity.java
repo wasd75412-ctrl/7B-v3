@@ -120,6 +120,7 @@ public final class LoopCameraActivity extends ComponentActivity {
     private boolean broadcastExitRequested;
     private boolean abandonRecording;
     private long broadcastFileStartedAt;
+    private String broadcastDisplayName = "";
     private boolean recordingStartFailureLogged;
     private final Runnable retryRecordingStart = this::publishRecordingStart;
 
@@ -711,6 +712,8 @@ public final class LoopCameraActivity extends ComponentActivity {
         long capturedAt = System.currentTimeMillis();
         String stamp = new SimpleDateFormat("yyyyMMdd-HHmmss", Locale.TAIWAN).format(new Date(capturedAt));
         String displayName = "7B-轉播-" + stamp + ".mp4";
+        broadcastDisplayName = displayName;
+        InterruptedRecording.prepare(this, displayName, capturedAt, RemoteSessionStore.getSession(this).roomId);
         ContentValues values = new ContentValues();
         values.put(MediaStore.Video.Media.DISPLAY_NAME, displayName);
         values.put(MediaStore.Video.Media.TITLE, "7B-轉播-" + stamp);
@@ -766,6 +769,8 @@ public final class LoopCameraActivity extends ComponentActivity {
             broadcastFileStartedAt = System.currentTimeMillis();
             pauses.clear();
             RecordingUploadStore.rememberRecordingStart(this, broadcastFileStartedAt);
+            InterruptedRecording.begin(this, null, broadcastDisplayName,
+                    broadcastFileStartedAt, RemoteSessionStore.getSession(this).roomId);
             publishRecordingStart();
             return;
         }
@@ -774,10 +779,12 @@ public final class LoopCameraActivity extends ComponentActivity {
             pauseStartedAt = System.currentTimeMillis();
             if (pauseButton != null) pauseButton.setText("繼續");
             status.setText("已暫停");
+            InterruptedRecording.saveProgress(this, pauses, true, pauseStartedAt);
             return;
         }
         if (event instanceof VideoRecordEvent.Resume) {
             closePause();
+            InterruptedRecording.saveProgress(this, pauses, false, 0L);
             status.setText("● 比分轉播錄影中");
             return;
         }
@@ -792,6 +799,7 @@ public final class LoopCameraActivity extends ComponentActivity {
             if (savedUri != null && !android.net.Uri.EMPTY.equals(savedUri)) {
                 try { getContentResolver().delete(savedUri, null, null); } catch (RuntimeException ignored) { }
             }
+            InterruptedRecording.clearQueued(this, savedUri, broadcastFileStartedAt);
             closing = true;
             finish();
             return;
@@ -840,6 +848,8 @@ public final class LoopCameraActivity extends ComponentActivity {
             RecordingAudioBalance.Outcome audio = RecordingAudioBalance.balance(app, savedUri);
             alignAudioClock(app, audio.uri);
             RecordingUploadStore.add(app, audio.uri, roomId, startedAt, endedAt, filePauses);
+            InterruptedRecording.clearQueued(app, savedUri, startedAt);
+            InterruptedRecording.clearQueued(app, audio.uri, startedAt);
             if (audio.ready) RecordingUploadStore.markAudioReady(app, audio.uri);
             if (!audio.uri.equals(savedUri)) {
                 RecordingAudioBalance.discard(app, savedUri);
@@ -913,6 +923,7 @@ public final class LoopCameraActivity extends ComponentActivity {
     private void closePause() {
         if (paused) pauses.add(new long[] {pauseStartedAt, System.currentTimeMillis()});
         paused = false;
+        InterruptedRecording.saveProgress(this, pauses, false, 0L);
         if (pauseButton != null) pauseButton.setText("暫停");
     }
 
@@ -987,7 +998,10 @@ public final class LoopCameraActivity extends ComponentActivity {
             try { cameraProvider.unbindAll(); } catch (Exception ignored) { }
         }
         android.content.Context app = getApplicationContext();
-        savedRecordingExecutor.execute(() -> YouTubeUploadScheduler.scheduleIfPending(app));
+        savedRecordingExecutor.execute(() -> {
+            InterruptedRecording.recover(app);
+            YouTubeUploadScheduler.scheduleIfPending(app);
+        });
         savedRecordingExecutor.shutdown();
         super.onDestroy();
     }
