@@ -3729,7 +3729,8 @@ function setPlayerModalOpen(open){
     body.style.top=`-${playerModalScrollY}px`;
     body.classList.add('player-modal-open');
     modal.classList.remove('hidden');
-    modal.querySelector('.modal-card').scrollTop=0;
+    const scroller=modal.querySelector('.player-modal-body');
+    if(scroller)scroller.scrollTop=0;
     return;
   }
   modal.classList.add('hidden');

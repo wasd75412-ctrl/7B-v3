@@ -212,20 +212,29 @@ body.next-event-modal-open{
 }
 #nextEventEditModal{overscroll-behavior:contain}
 #editModal{overscroll-behavior:contain}
-.player-profile-modal-card{
+body>.modal .player-profile-modal-card{
   position:relative;
+  display:flex;
+  flex-direction:column;
+  overflow:hidden;
+  overscroll-behavior:none
+}
+.player-modal-body{
+  flex:1 1 auto;
+  min-height:0;
+  overflow:auto;
   overscroll-behavior:contain;
+  overflow-anchor:none;
   -webkit-overflow-scrolling:touch
 }
 .player-modal-toolbar{
-  position:sticky;
-  top:-8px;
+  position:absolute;
+  top:10px;
+  right:10px;
   z-index:8;
   display:flex;
   justify-content:flex-end;
-  min-height:48px;
-  margin:-8px -8px 2px;
-  padding:6px 8px;
+  margin:0;
   pointer-events:none
 }
 .modal-close-button{
