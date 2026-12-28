@@ -405,12 +405,15 @@ test('removes the bottom server-selection bar from score mode',()=>{
 });
 
 test('turns a short touch into one immediate button click without breaking scroll gestures',()=>{
-  assert.match(mainSource,/function fastTapButton\(target\)/);
-  assert.match(mainSource,/\['touch','pen'\]\.includes\(event\.pointerType\)/);
-  assert.match(mainSource,/performance\.now\(\)-tap\.at>650/);
-  assert.match(mainSource,/Math\.hypot\(event\.clientX-tap\.x,event\.clientY-tap\.y\)>12/);
-  assert.match(mainSource,/suppressNativeClick=\{button:tap\.button,until:performance\.now\(\)\+700\}/);
-  assert.match(mainSource,/function handleScoreRemoteVirtualClick\(event\)\{\s*if\(fastTapDispatching\)return;/);
+  const fastTapSource=readFileSync(new URL('../src/fast-tap.js',import.meta.url),'utf8');
+  assert.match(mainSource,/createFastTapGuard\(/);
+  assert.match(fastTapSource,/export function fastTapButton\(target\)/);
+  assert.match(fastTapSource,/\['touch','pen'\]\.includes\(event\.pointerType\)/);
+  assert.match(fastTapSource,/now-current\.at>650/);
+  assert.match(fastTapSource,/Math\.hypot\(event\.clientX-current\.x,event\.clientY-current\.y\)>12/);
+  assert.match(fastTapSource,/suppressNativeClick=true/);
+  assert.doesNotMatch(fastTapSource,/performance\.now\(\)\+700/);
+  assert.match(mainSource,/function handleScoreRemoteVirtualClick\(event\)\{\s*if\(fastTapGuard\.dispatching\)return;/);
   assert.match(mainSource,/event\.preventDefault\(\);event\.stopImmediatePropagation\(\)/);
 });
 
@@ -665,6 +668,7 @@ test('waits for host player edits to sync before reporting success',()=>{
   const saveEditSource=mainSource.match(/async function saveEdit\(\)\{[\s\S]*?\n\}/)?.[0]||'';
   assert.match(saveEditSource,/if\(isHost\)\{Object\.assign\(p,updated\);renderAll\(\);await saveNow\(\)\}/);
 });
+
 
 
 
