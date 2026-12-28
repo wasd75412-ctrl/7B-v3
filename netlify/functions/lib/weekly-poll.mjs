@@ -1,3 +1,5 @@
+import { pollHasWeeklyCycle } from '../../../src/poll.js';
+
 export const TAIPEI_OFFSET_MS=8*60*60*1000;
 export const WEEKLY_POLL_LOCATION='立羽會館';
 export const WEEKLY_POLL_NOON_LOCATION='飛颺羽球館';
@@ -46,10 +48,19 @@ export function nextWeeklyPollScan(scan,{now=Date.now(),failed=0}={}){
   return{scannedAt:now,openedCycle:weeklyPollOpening(schedule,now)&&!failed?schedule.cycle:String(scan?.openedCycle||'')};
 }
 
+function firestorePollHint(document){
+  const fields=document?.fields?.schedulePoll?.mapValue?.fields||{};
+  return{
+    autoCycle:fields.autoCycle?.stringValue||'',
+    options:(fields.options?.arrayValue?.values||[]).map(row=>({id:row?.mapValue?.fields?.id?.stringValue||''}))
+  };
+}
+
 export function shouldOpenWeeklyPoll(document,now=Date.now()){
   const schedule=taipeiWeekSchedule(now);
   if(now<Date.parse(schedule.opensAt)||now>=Date.parse(schedule.deadlineAt))return false;
-  return document?.fields?.weeklyPollCycle?.stringValue!==schedule.cycle;
+  if(document?.fields?.weeklyPollCycle?.stringValue!==schedule.cycle)return true;
+  return !pollHasWeeklyCycle(firestorePollHint(document),schedule.cycle);
 }
 
 export const WEEKLY_POLL_NOTIFY_MS=24*60*60*1000;

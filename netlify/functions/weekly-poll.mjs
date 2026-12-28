@@ -97,11 +97,13 @@ async function notifyWeeklyPoll(now,openedRooms,stateStore){
   return summary;
 }
 
-export default async()=>{
+export default async(request)=>{
   const now=Date.now(),schedule=taipeiWeekSchedule(now),{store:scanStore,scan}=await readScanState();
   const response={ok:true,cycle:schedule.cycle};
+  let recover=false;
+  try{recover=new URL(request?.url||'https://7b-v3.pages.dev/').searchParams.get('recover')==='1'}catch{}
   let opened=new Set();
-  if(shouldScanWeeklyPollRooms(scan,now)){const run=await scanRooms(scan,scanStore,now);opened=run.opened;Object.assign(response,run.result)}
+  if(recover||shouldScanWeeklyPollRooms(scan,now)){const run=await scanRooms(scan,scanStore,now);opened=run.opened;Object.assign(response,run.result)}
   else response.skipped=true;
   const notify=await notifyWeeklyPoll(now,opened,scanStore);
   if(notify)response.notify=notify;

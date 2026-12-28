@@ -20,7 +20,7 @@ import { CHAT_MEDIA_MAX_BYTES, CHAT_MEDIA_TYPES, CHAT_MENTION_ALL_ID, CHAT_MESSA
 import { adminRoleButtonState, claimedAdminPlayerId, resolveAdminSessionToken } from './admin-role.js';
 import { updateAttendanceState } from './attendance.js';
 import { playedParticipantIds } from './session-participants.js';
-import { POLL_SLOT_CAPACITY, activePollDraftSelection, createPollDraft, newlyOpenedPollOptions, pollSlotParticipantCount, pollWasFinalized } from './poll.js';
+import { POLL_SLOT_CAPACITY, activePollDraftSelection, createPollDraft, newlyOpenedPollOptions, pollHasWeeklyCycle, pollNeedsWeeklyOpen, pollSlotParticipantCount, pollWasFinalized, weeklyPollCycleKey } from './poll.js';
 import { OPENING_NOTICE_PLAYER, openingBookingMessages } from './opening-notice.js';
 import { appendOpeningBookingInbox, inboxSignature, mergeSystemInbox, normalizeSystemInbox, unreadInboxCount } from './inbox.js';
 import { nonVoterPlayerIds, recruitingMessage, recruitingSlots } from './poll-recruiting.js';
@@ -1750,7 +1750,7 @@ async function submitPollVote(){
       const proposedPoll={...poll,votes,voterPlayers,manualParticipants:cleanManualPollParticipants(poll.manualParticipants)};
       const fullOption=(Array.isArray(poll.options)?poll.options:[]).find(option=>validSelected.includes(option.id)&&pollParticipantCount(option.id,proposedPoll)>POLL_SLOT_CAPACITY);
       if(fullOption)throw new Error(`${pollOptionLabel(fullOption)} 已滿 6 人，請選擇其他時段。`);
-      tx.update(roomRef,{schedulePoll:{status:poll.status||'open',createdAt:poll.createdAt||'',deadlineAt:poll.deadlineAt||'',options:Array.isArray(poll.options)?poll.options:[],votes,voterPlayers,manualParticipants:proposedPoll.manualParticipants},systemInbox:appendOpeningBookingInbox(remote.systemInbox,proposedPoll),updatedAt:serverTimestamp()});
+      tx.update(roomRef,{schedulePoll:{status:poll.status||'open',createdAt:poll.createdAt||'',deadlineAt:poll.deadlineAt||'',autoCycle:poll.autoCycle||'',options:Array.isArray(poll.options)?poll.options:[],votes,voterPlayers,manualParticipants:proposedPoll.manualParticipants},systemInbox:appendOpeningBookingInbox(remote.systemInbox,proposedPoll),updatedAt:serverTimestamp()});
     });
     state.schedulePoll.votes[selfHash]=selected.join('|');
     state.schedulePoll.voterPlayers[selfHash]=voterId;
@@ -2182,6 +2182,7 @@ async function connectRoom(id){
     const unsyncedHost=isHost&&!requestedAndroidRemote&&!offlineRoom?hostSnapshotToRestore(savedHost,{cloudAt:hostCloudAt}):null;
     const restoredHost=!!(offlineRoom&&isHost&&!requestedAndroidRemote)||!!unsyncedHost;
     applyState(unsyncedHost?{...data,...unsyncedHost}:data);
+    recoverWeeklyPollIfNeeded();
     if(liveInitial.status==='fulfilled'&&liveInitial.value.exists()){
       const liveData=liveInitial.value.data();
       if(!restoredHost||cloudMatchIsAhead(state.match,decodeLiveMatch(liveData,state.match)))applyLiveScoreState(liveData,{announce:false});
@@ -2242,6 +2243,7 @@ async function connectRoom(id){
       if((roomWriteScheduled||pendingRoomWrites>0)&&!snapshotHasPendingWrites){applyQueuedGenderToggle(s.data());adoptLiveGender(s.data()?.rules);updateSyncBadge();return}
       const promoted=adoptClaimedPlayerAdmin(lastRoomSnapshotData,id);
       applyState(lastRoomSnapshotData);
+      recoverWeeklyPollIfNeeded();
       if(promoted){
         rememberRoom(id,true);
         $('roleBadge').textContent='管理員';
@@ -2847,6 +2849,15 @@ function flushRoomMatchFallback(){
   if(requestedAndroidRemote||!isHost||!roomRef){clearTimeout(roomMatchFallbackTimer);roomMatchFallbackTimer=null;return}
   setDoc(roomRef,takeRoomMatchFallback(),{merge:true}).catch(error=>console.warn('比分房間備援寫入失敗',error));
 }
+let weeklyPollRecovering=false,weeklyPollRecoverAt=0;
+async function recoverWeeklyPollIfNeeded(){
+  if(!roomId||weeklyPollRecovering||!pollNeedsWeeklyOpen(state.schedulePoll))return;
+  if(Date.now()-weeklyPollRecoverAt<15000)return;
+  weeklyPollRecovering=true;
+  weeklyPollRecoverAt=Date.now();
+  try{await pushApi('weekly-poll?recover=1')}catch{}
+  finally{weeklyPollRecovering=false}
+}
 async function persistFullState(){
   if(requestedAndroidRemote)return;
   // A room write bumps updatedAt, so it must carry the batched score or readers comparing updatedAt see a stale match.
@@ -2857,9 +2868,15 @@ async function persistFullState(){
     const snap=await tx.get(roomRef);
     const next={...data};
     if(snap.exists()){
-      const remoteTubes=snap.data()?.shuttleTubes;
+      const remote=snap.data()||{};
+      const remoteTubes=remote.shuttleTubes;
       if(Array.isArray(remoteTubes))next.shuttleTubes=keepNewerShuttleUsage(remoteTubes,outgoingTubes).tubes;
-      next.systemInbox=mergeSystemInbox(snap.data()?.systemInbox,next.systemInbox,appendOpeningBookingInbox(snap.data()?.systemInbox,snap.data()?.schedulePoll||state.schedulePoll));
+      const cycle=weeklyPollCycleKey();
+      if(pollHasWeeklyCycle(remote.schedulePoll,cycle)&&!pollHasWeeklyCycle(next.schedulePoll,cycle)){
+        next.schedulePoll=remote.schedulePoll;
+        if(Array.isArray(remote.pollHistory))next.pollHistory=remote.pollHistory;
+      }
+      next.systemInbox=mergeSystemInbox(remote.systemInbox,next.systemInbox,appendOpeningBookingInbox(remote.systemInbox,remote.schedulePoll||state.schedulePoll));
     }
     tx.set(roomRef,next,{merge:true});
   });
