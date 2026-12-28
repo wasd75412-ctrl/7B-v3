@@ -22,6 +22,7 @@ import { updateAttendanceState } from './attendance.js';
 import { playedParticipantIds } from './session-participants.js';
 import { POLL_SLOT_CAPACITY, activePollDraftSelection, createPollDraft, newlyOpenedPollOptions, pollSlotParticipantCount, pollWasFinalized } from './poll.js';
 import { OPENING_NOTICE_PLAYER, openingBookingMessages } from './opening-notice.js';
+import { appendOpeningBookingInbox, inboxSignature, mergeSystemInbox, normalizeSystemInbox, unreadInboxCount } from './inbox.js';
 import { nonVoterPlayerIds, recruitingMessage, recruitingSlots } from './poll-recruiting.js';
 import { activateShuttleTube, adjustSessionShuttleUsage, createShuttleClickGuard, createShuttleTube, enforceLegacyActiveShuttleTube, finishShuttleTube, forgetShuttlePreset, keepNewerShuttleUsage, normalizeShuttleTubes, rememberShuttlePreset, restoreShuttleTube, seedShuttlePresets, sessionShuttleTotals, sessionShuttleUsage, setSessionShuttleRemaining, setSessionShuttleUsage, setShuttleRemaining, shuttleSessionKeys, shuttleUnitPrice, softDeleteShuttleTube, updateShuttleTube } from './shuttle-tube.js';
 import { addFeats, careerAchievementBadges, longestServeRuns, maxDeficit, normalizeServeRuns, partnerRanking, playerFeats, rivalLists, unseenAchievements } from './player-achievements.js';
@@ -140,7 +141,7 @@ const shuffle=a=>{a=[...a];const r=new Uint32Array(Math.max(1,a.length));crypto.
 function teammateSafeLineup(ids,{randomize=false,regroup=false}={}){const values=ids.filter(Boolean);if(values.length!==4||new Set(values).size!==4)return values;const todayHistory=state.history.filter(h=>historyDate(h)===localDateKey()),genderGroupingEnabled=genderGroupingActive(state.rules,localDateKey()),genderByPlayer=Object.fromEntries(state.roster.map(p=>[p.id,normalizePlayerGender(p.gender)])),lineupMaleCount=values.filter(id=>genderByPlayer[id]===PLAYER_GENDER_MALE).length,hasMalePair=[values.slice(0,2),values.slice(2,4)].some(team=>team.every(id=>genderByPlayer[id]===PLAYER_GENDER_MALE)),genderViolation=genderGroupingEnabled&&lineupMaleCount===2&&hasMalePair;if(!randomize&&!genderViolation&&!lineupExceedsTeammateLimit(values,todayHistory))return values;const random=crypto.getRandomValues(new Uint32Array(1))[0];return balanceLineupSides(arrangeTeamsWithTeammateLimit(randomize?shuffle(values):values,todayHistory,random,2,{genderGroupingEnabled,genderByPlayer,keepLineup:!randomize,avoidLineup:regroup?values:null}),values,todayHistory)}
 function wholeAmount(value){const n=Number(value);return Number.isFinite(n)&&n>0?Math.round(n):0}
 function setAdminNotices(rows){state.adminNotices=normalizeAdminNotices({adminNotices:rows});state.adminNotice=state.adminNotices[0]||null}
-const initialState=()=>({version:9.8,matchFormat:'doubles',roster:[],retiredPlayers:[],adminPlayerIds:[],attendance:[],lineupRevision:0,court:[],waitingQueue:[],queueDraftChosen:[],priority:null,lastLoserReplayPlayerId:null,match:{active:false,format:'doubles',players:[[],[]],scores:[0,0],rallies:[],serving:0,positions:[[0,1],[0,1]],winner:null,startedAt:''},matchRollback:null,rules:{target:11,cap:15,deuce:true,genderGroupingEnabled:true},history:[],statsLedger:emptyStatsLedger(),deletedMatchIds:[],matchTimelineStarts:{},hiddenTimelineDates:[],matchReplayPlaylistTitle:'',matchReplayPlaylistUrl:'',nextCall:null,schedulePoll:{status:'open',createdAt:'',deadlineAt:'',autoCycle:'',options:[],votes:{},voterPlayers:{},manualParticipants:{}},pollHistory:[],nextEvent:null,nextEvents:[],adminNotice:null,adminNotices:[],shuttleTubes:[],shuttlePresets:[],shuttleLegacyActiveTubeId:'',shuttleNoTrackingTubeIds:[],updatedAt:null});
+const initialState=()=>({version:9.8,matchFormat:'doubles',roster:[],retiredPlayers:[],adminPlayerIds:[],attendance:[],lineupRevision:0,court:[],waitingQueue:[],queueDraftChosen:[],priority:null,lastLoserReplayPlayerId:null,match:{active:false,format:'doubles',players:[[],[]],scores:[0,0],rallies:[],serving:0,positions:[[0,1],[0,1]],winner:null,startedAt:''},matchRollback:null,rules:{target:11,cap:15,deuce:true,genderGroupingEnabled:true},history:[],statsLedger:emptyStatsLedger(),deletedMatchIds:[],matchTimelineStarts:{},hiddenTimelineDates:[],matchReplayPlaylistTitle:'',matchReplayPlaylistUrl:'',nextCall:null,schedulePoll:{status:'open',createdAt:'',deadlineAt:'',autoCycle:'',options:[],votes:{},voterPlayers:{},manualParticipants:{}},pollHistory:[],nextEvent:null,nextEvents:[],adminNotice:null,adminNotices:[],systemInbox:[],shuttleTubes:[],shuttlePresets:[],shuttleLegacyActiveTubeId:'',shuttleNoTrackingTubeIds:[],updatedAt:null});
 const DEVICE_SYNC_CODE_KEY='bcmDeviceSyncCodeV1',DEVICE_SYNC_TOKEN_KEY='bcmDeviceSyncTokenV1',DEVICE_SYNC_NAME_KEY='bcmDeviceSyncNameV1',DEVICE_SYNC_PLAYER_KEY='bcmDeviceSyncPlayerV1';
 let state=initialState(), roomId='', roomRef=null, liveScoreRef=null, remoteControlRef=null, chatCollectionRef=null, isHost=false, hostToken='', adminPinHash='', unsubscribe=null, liveScoreUnsubscribe=null, remoteControlUnsubscribe=null, remoteActionUnsubscribe=null, chatUnsubscribe=null, applying=false, saveTimer=null, liveScoreSaveTimer=null, matchAutoBackupTimer=null, editId=null;const expandedPlayerNotes=new Set();let profileOriginal=null,profileDirty={name:false,gender:false,birthday:false,racket:false,racketTension:false,racketString:false,backupRacket:false,backupTension:false,backupString:false,note:false};let dismissedResultKey='';let selfToken=storedDeviceToken(localStorage.getItem(DEVICE_SYNC_TOKEN_KEY),localStorage.getItem('bdV73SelfToken'));const SCORE_DEVICE_KEY='bcmScoreDeviceIdV1',browserDeviceId=localStorage.getItem(SCORE_DEVICE_KEY)||randomToken();localStorage.setItem(SCORE_DEVICE_KEY,browserDeviceId);const scoreDeviceId=scorerIdFor(browserDeviceId,BCM_VERSION);let selfHash='',scoreViewRequested=false,expandedShuttleTubeId='';
 let deviceProfileUnsubscribe=null,deviceProfileApplying=false,deviceProfileSaveTimer=null,identitySyncing=false,roomConnectInProgress=false;
@@ -415,6 +416,7 @@ function encodeState(src){
     nextEvents:normalizeNextEvents(src),
     adminNotice:notices[0]||null,
     adminNotices:notices,
+    systemInbox:mergeSystemInbox(src.systemInbox,appendOpeningBookingInbox(src.systemInbox,src.schedulePoll)),
     shuttleTubes:enforceLegacyActiveShuttleTube(src.shuttleTubes,legacyActiveTubeId),
     shuttlePresets:seedShuttlePresets(src.shuttlePresets,src.shuttleTubes),
     shuttleLegacyActiveTubeId:legacyActiveTubeId,
@@ -512,6 +514,7 @@ function decodeState(d){
     nextEvents:normalizeNextEvents(d),
     adminNotice:normalizeAdminNotices(d)[0]||null,
     adminNotices:normalizeAdminNotices(d),
+    systemInbox:normalizeSystemInbox(d),
     shuttleTubes:enforceLegacyActiveShuttleTube(d.shuttleTubes,legacyActiveTubeId),
     shuttlePresets:seedShuttlePresets(d.shuttlePresets,d.shuttleTubes),
     shuttleLegacyActiveTubeId:legacyActiveTubeId,
@@ -1525,6 +1528,54 @@ function updateConfirmOptionDetails(){
   updateConfirmParticipantDefault();updateConfirmEndTimeDefault();updateVenueMapPreviews();
   updateConfirmFeePreview();
 }
+
+function canSeeSystemInbox(){return isHost||pname(ownedPlayerId()).trim()===OPENING_NOTICE_PLAYER}
+function inboxReadKey(){return `bcmSystemInboxRead:${roomId||'local'}`}
+function readInboxIds(){try{const rows=JSON.parse(localStorage.getItem(inboxReadKey())||'[]');return Array.isArray(rows)?rows.map(id=>String(id||'')).filter(Boolean):[]}catch{return[]}}
+function writeInboxIds(ids){localStorage.setItem(inboxReadKey(),JSON.stringify([...new Set((ids||[]).map(id=>String(id||'')).filter(Boolean))].slice(-80)))}
+function renderSystemInboxAccess(){
+  const visible=canSeeSystemInbox();
+  $('systemInboxBtn')?.classList.toggle('hidden',!visible);
+  if(!visible)$('systemInboxModal')?.classList.add('hidden');
+  renderSystemInboxBadge();
+}
+function renderSystemInboxBadge(){
+  const count=canSeeSystemInbox()?unreadInboxCount(state.systemInbox,readInboxIds()):0;
+  for(const id of ['systemInboxBadge','inboxMoreBadge']){
+    const badge=$(id);if(!badge)continue;
+    badge.textContent=count>9?'9+':String(count);
+    badge.classList.toggle('hidden',!count);
+  }
+}
+function renderSystemInbox(){
+  const box=$('systemInboxList');if(!box)return;
+  const rows=normalizeSystemInbox(state.systemInbox),read=new Set(readInboxIds());
+  box.innerHTML=rows.length?rows.map(item=>`<article class="system-inbox-item${read.has(item.id)?'':' unread'}"><strong>${esc(item.title)}</strong><p>${esc(item.body)}</p><button class="btn" type="button" data-copy-inbox="${esc(item.id)}">複製</button></article>`).join(''):'<p class="system-inbox-empty">目前沒有通知</p>';
+  box.querySelectorAll('[data-copy-inbox]').forEach(button=>{button.onclick=()=>copyOpeningBooking(button.previousElementSibling?.textContent||'')});
+}
+function markSystemInboxRead(){
+  writeInboxIds([...readInboxIds(),...normalizeSystemInbox(state.systemInbox).map(item=>item.id)]);
+  renderSystemInboxBadge();
+}
+function openSystemInbox(){
+  if(!canSeeSystemInbox())return;
+  renderSystemInbox();
+  $('systemInboxModal').classList.remove('hidden');
+  markSystemInboxRead();
+  renderSystemInbox();
+}
+function closeSystemInbox(){$('systemInboxModal')?.classList.add('hidden')}
+function syncSystemInbox(){
+  renderSystemInboxAccess();
+  if(!isHost)return;
+  const next=appendOpeningBookingInbox(state.systemInbox,state.schedulePoll);
+  if(inboxSignature(next)===inboxSignature(state.systemInbox))return;
+  state.systemInbox=next;
+  renderSystemInboxBadge();
+  if(!$('systemInboxModal')?.classList.contains('hidden'))renderSystemInbox();
+  if(!applying)saveSoon();
+}
+
 function renderOpeningBooking(){
   const box=$('openingBooking');
   if(!box)return;
@@ -1533,6 +1584,7 @@ function renderOpeningBooking(){
   if(!rows.length){box.innerHTML='';return}
   box.innerHTML=rows.map(row=>`<div class="opening-booking-row"><p>${esc(row.text)}</p><button class="btn" type="button" data-copy-opening-booking>複製</button></div>`).join('');
   box.querySelectorAll('[data-copy-opening-booking]').forEach(button=>{button.onclick=()=>copyOpeningBooking(button.previousElementSibling?.textContent||'')});
+  syncSystemInbox();
 }
 async function copyOpeningBooking(text){
   const value=String(text||'').trim();
@@ -1697,7 +1749,7 @@ async function submitPollVote(){
       const proposedPoll={...poll,votes,voterPlayers,manualParticipants:cleanManualPollParticipants(poll.manualParticipants)};
       const fullOption=(Array.isArray(poll.options)?poll.options:[]).find(option=>validSelected.includes(option.id)&&pollParticipantCount(option.id,proposedPoll)>POLL_SLOT_CAPACITY);
       if(fullOption)throw new Error(`${pollOptionLabel(fullOption)} 已滿 6 人，請選擇其他時段。`);
-      tx.update(roomRef,{schedulePoll:{status:poll.status||'open',createdAt:poll.createdAt||'',deadlineAt:poll.deadlineAt||'',options:Array.isArray(poll.options)?poll.options:[],votes,voterPlayers,manualParticipants:proposedPoll.manualParticipants},updatedAt:serverTimestamp()});
+      tx.update(roomRef,{schedulePoll:{status:poll.status||'open',createdAt:poll.createdAt||'',deadlineAt:poll.deadlineAt||'',options:Array.isArray(poll.options)?poll.options:[],votes,voterPlayers,manualParticipants:proposedPoll.manualParticipants},systemInbox:appendOpeningBookingInbox(remote.systemInbox,proposedPoll),updatedAt:serverTimestamp()});
     });
     state.schedulePoll.votes[selfHash]=selected.join('|');
     state.schedulePoll.voterPlayers[selfHash]=voterId;
@@ -2343,8 +2395,10 @@ function applyState(data){
   if(isHost){const kept=keepNewerShuttleUsage(state.shuttleTubes,next.shuttleTubes);next.shuttleTubes=kept.tubes;if(kept.keptLocal)queueMicrotask(()=>saveShuttleChange())}
   if(isHost)next.rules=takeGenderRemoteToggle(next.rules);
   next.rules=keepGenderGroupingDuringMatch(state.rules,next.rules,{host:isHost,matchOpen:!!state.match?.active&&state.match?.winner==null,dateKey:localDateKey()});
+  next.systemInbox=mergeSystemInbox(state.systemInbox,next.systemInbox);
   state=next;
   if(requestedAndroidRemote)scheduleAndroidRemoteRender(true);else{applying=true;renderAll();applying=false}
+  syncSystemInbox();
   announceSyncedScore(before);
   checkBirthdayWish();checkAchievementUnlocks();
   if(restoreLedger)saveSoon();
@@ -2804,6 +2858,7 @@ async function persistFullState(){
     if(snap.exists()){
       const remoteTubes=snap.data()?.shuttleTubes;
       if(Array.isArray(remoteTubes))next.shuttleTubes=keepNewerShuttleUsage(remoteTubes,outgoingTubes).tubes;
+      next.systemInbox=mergeSystemInbox(snap.data()?.systemInbox,next.systemInbox,appendOpeningBookingInbox(snap.data()?.systemInbox,snap.data()?.schedulePoll||state.schedulePoll));
     }
     tx.set(roomRef,next,{merge:true});
   });
@@ -3510,7 +3565,7 @@ function deleteHistoryDate(dateKey){
   if(roomId&&ids.length)void deleteArchivedMatches(ids).catch(error=>console.warn('封存戰績刪除失敗',error));
 }
 function clearAllHistory(){if(!isHost)return;const officialCount=scoredHistory().length;if(!officialCount)return alert('目前沒有比賽紀錄。');if(!confirm(`即將刪除全部 ${officialCount} 筆比賽紀錄。\n球員名單與目前比分不會被刪除。`))return;const text=prompt('為避免誤刪，請輸入「清空」：','');if(text!=='清空')return alert('輸入不正確，已取消清空。');const ids=state.history.map(row=>row.matchId).filter(Boolean);forgetArchivedMatches(ids);archivedHistory=[];writePendingArchives(localStorage,roomId,[]);state.history=[];renderAll();saveHistoryDeletion();if(roomId&&ids.length)void deleteArchivedMatches(ids).catch(error=>console.warn('封存戰績清空失敗',error));alert('全部比賽紀錄已清空。')}
-function renderAll(){renderRoster();renderAttendance();renderCourt();renderHistory();renderScore();renderDashboard();renderStats();renderPoll();renderChat();if(!$('shuttleTubeModal')?.classList.contains('hidden'))renderShuttleTubeManager();applyRole();renderAndroidRemote()}
+function renderAll(){renderRoster();renderAttendance();renderCourt();renderHistory();renderScore();renderDashboard();renderStats();renderPoll();renderChat();if(!$('shuttleTubeModal')?.classList.contains('hidden'))renderShuttleTubeManager();applyRole();renderSystemInboxAccess();renderAndroidRemote()}
 function winnerTitleText(m){return `${m.winner===0?'A隊':'B隊'}獲勝${m.practice?'（練習賽）':''}`}
 function renderPracticeMatch(){$('practiceBadge')?.classList.toggle('hidden',!(state.match?.active&&state.match.practice))}
 function startMatch({practice=false}={}){if(matchInProgress(state.match)&&!confirm('目前比賽進行中，確定放棄比分並重新開始？'))return;dismissedResultKey='';const format=normalizeMatchFormat(state.matchFormat),needed=matchPlayerCount(format),selected=state.court.filter(Boolean);if(selected.length!==needed||new Set(selected).size!==needed)return alert(`請選擇${needed===2?'兩':'四'}位不同球員。`);const ids=[...selected];state.court=[...ids];reconcileWaitingQueue(ids);state.queueDraftChosen=[];state.lastLoserReplayPlayerId=null;state.matchRollback=null;randomizeScoreThemeAtMatchStart(ids);rememberReplacedRemoteMatch();state.match={active:true,format,players:teamsForLineup(ids,format),scores:[0,0],rallies:[],serving:0,positions:format===MATCH_FORMAT_SINGLES?[[0],[0]]:[[0,1],[0,1]],winner:null,matchId:randomToken(),syncEpoch:nextMatchEpoch(state.match),scoreFont:randomScoreFont(state.match?.scoreFont),practice:!!practice,scorerDevice:scoreDeviceId,startedAt:''};scoreViewRequested=true;checkpointNewMatch();renderScore();renderDashboard();void enterScoreFullscreen()}
@@ -4422,6 +4477,9 @@ $('backupCenterBtn').onclick=()=>page(7);
 $('deviceSyncBtn').onclick=()=>setupDeviceSync().catch(error=>alert(formatError(error)));
 $('landingDeviceSyncBtn').onclick=()=>setupDeviceSync().catch(error=>showRoomCreationError(formatError(error)));
 $('copyDeviceSyncBtn').onclick=copyDeviceSyncCode;
+$('systemInboxBtn').onclick=()=>openSystemInbox();
+$('closeSystemInbox').onclick=closeSystemInbox;
+$('systemInboxModal').addEventListener('click',event=>{if(event.target===$('systemInboxModal'))closeSystemInbox()});
 $('adminNoticeManagerBtn').onclick=()=>openAdminNoticeManager();
 $('recruitingMessageBtn').onclick=()=>openRecruitingDialog();
 $('closeRecruitingMessage').onclick=closeRecruitingDialog;
