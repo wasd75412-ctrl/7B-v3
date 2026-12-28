@@ -211,20 +211,28 @@ body.next-event-modal-open{
   overscroll-behavior:none
 }
 #nextEventEditModal{overscroll-behavior:contain}
-#editModal{overscroll-behavior:contain}
+#editModal{overflow:hidden;overscroll-behavior:none;touch-action:pan-y}
 body>.modal .player-profile-modal-card{
   position:relative;
   display:flex;
   flex-direction:column;
+  width:100%;
+  max-width:100%;
   overflow:hidden;
-  overscroll-behavior:none
+  overscroll-behavior:none;
+  touch-action:pan-y
 }
 .player-modal-body{
   flex:1 1 auto;
   min-height:0;
-  overflow:auto;
-  overscroll-behavior:contain;
+  width:100%;
+  max-width:100%;
+  overflow-x:hidden;
+  overflow-y:auto;
+  overscroll-behavior-x:none;
+  overscroll-behavior-y:contain;
   overflow-anchor:none;
+  touch-action:pan-y;
   -webkit-overflow-scrolling:touch
 }
 .player-modal-toolbar{
