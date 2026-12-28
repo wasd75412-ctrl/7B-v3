@@ -39,8 +39,8 @@ test('migrates the old main and backup racket fields',()=>{
   assert.equal(rackets[0].brand,'Yonex');
   assert.equal(rackets[0].model,'ArcSaber 11PRO');
   assert.equal(rackets[0].tension,'26');
-  assert.equal(formatPlayerRacket(rackets[0]),'Yonex ArcSaber 11PRO · 26lbs · YONEX EXBOLT 65');
-  assert.equal(playerRacketSummary({rackets}),'Yonex ArcSaber 11PRO · 26lbs · YONEX EXBOLT 65');
+  assert.equal(formatPlayerRacket(rackets[0]),'Yonex ArcSaber 11PRO · YONEX EXBOLT 65 · 26lbs');
+  assert.equal(playerRacketSummary({rackets}),'Yonex ArcSaber 11PRO · YONEX EXBOLT 65 · 26lbs');
 });
 
 test('keeps more than two rackets and writes legacy fields from the first two',()=>{
@@ -112,6 +112,7 @@ test('uses an expandable racket editor instead of the old two-slot inputs',()=>{
   assert.match(main,/RACKET_BRANDS/);
   assert.match(main,/data-racket-save/);
   assert.match(main,/data-racket-remove/);
+  assert.match(main,/<span>線種<\/span>[\s\S]*<span>磅數<\/span>/);
 });
 
 test('keeps the player save bar in normal flow and expands each racket card',()=>{
