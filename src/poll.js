@@ -54,3 +54,30 @@ export function newlyOpenedPollOptions(poll={},notifiedIds=[]){
     return pollSlotParticipantCount(poll,id)>=openingHeadcount(option?.date);
   });
 }
+
+const TAIPEI_OFFSET_MS=8*60*60*1000;
+
+export function weeklyPollCycleKey(now=Date.now()){
+  const local=new Date(now+TAIPEI_OFFSET_MS);
+  const daysSinceMonday=(local.getUTCDay()+6)%7;
+  return new Date(Date.UTC(local.getUTCFullYear(),local.getUTCMonth(),local.getUTCDate()-daysSinceMonday)).toISOString().slice(0,10);
+}
+
+export function weeklyPollWindowOpen(now=Date.now()){
+  const cycle=weeklyPollCycleKey(now);
+  const monday=Date.parse(`${cycle}T00:00:00.000Z`);
+  const opensAt=monday+8*3600000-TAIPEI_OFFSET_MS;
+  const deadlineAt=monday+6*86400000+22*3600000-TAIPEI_OFFSET_MS;
+  return now>=opensAt&&now<deadlineAt;
+}
+
+export function pollHasWeeklyCycle(poll={},cycle=''){
+  const key=String(cycle||'').trim();
+  if(!key)return false;
+  if(String(poll?.autoCycle||'').trim()===key)return true;
+  return (Array.isArray(poll?.options)?poll.options:[]).some(option=>String(option?.id||'').startsWith(`weekly-${key}-`));
+}
+
+export function pollNeedsWeeklyOpen(poll={},now=Date.now()){
+  return weeklyPollWindowOpen(now)&&!pollHasWeeklyCycle(poll,weeklyPollCycleKey(now));
+}

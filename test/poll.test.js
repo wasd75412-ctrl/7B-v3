@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { POLL_DRAFT_TTL_MS, POLL_SLOT_CAPACITY, activePollDraftSelection, createPollDraft, newlyOpenedPollOptions, openingHeadcount, pollSlotParticipantCount, pollWasFinalized } from '../src/poll.js';
+import { POLL_DRAFT_TTL_MS, POLL_SLOT_CAPACITY, activePollDraftSelection, createPollDraft, newlyOpenedPollOptions, openingHeadcount, pollHasWeeklyCycle, pollNeedsWeeklyOpen, pollSlotParticipantCount, pollWasFinalized, weeklyPollCycleKey, weeklyPollWindowOpen } from '../src/poll.js';
 
 test('a deadline-closed poll with candidates can still be announced by the admin',()=>{
   assert.equal(pollWasFinalized({status:'closed',options:[{id:'date-1'}]}),false);
@@ -77,3 +77,17 @@ test('weekdays open at four players and weekends open at five',()=>{
 
 
 
+
+test('detects a missing weekly poll during the voting window',()=>{
+  const mondayMorning=Date.parse('2026-08-10T00:00:00.000Z');
+  assert.equal(weeklyPollCycleKey(mondayMorning),'2026-08-10');
+  assert.equal(weeklyPollWindowOpen(Date.parse('2026-08-09T23:59:59.999Z')),false);
+  assert.equal(weeklyPollWindowOpen(mondayMorning),true);
+  assert.equal(weeklyPollWindowOpen(Date.parse('2026-08-16T14:00:00.000Z')),false);
+  const current={autoCycle:'2026-08-10',options:[{id:'weekly-2026-08-10-1'}]};
+  const stale={options:[{id:'weekly-2026-08-03-1'}]};
+  assert.equal(pollHasWeeklyCycle(current,'2026-08-10'),true);
+  assert.equal(pollHasWeeklyCycle({options:[{id:'weekly-2026-08-10-1-noon'}]},'2026-08-10'),true);
+  assert.equal(pollNeedsWeeklyOpen(stale,mondayMorning),true);
+  assert.equal(pollNeedsWeeklyOpen(current,mondayMorning),false);
+});

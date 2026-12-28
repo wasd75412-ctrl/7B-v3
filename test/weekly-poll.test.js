@@ -45,7 +45,10 @@ test('opens once at Monday 08:00 in Taipei during the weekly voting window',()=>
   assert.equal(shouldOpenWeeklyPoll({},now),true);
   const value=weeklyPollFirestoreValue(now);
   assert.equal(value.mapValue.fields.autoCycle.stringValue,'2026-08-10');
-  assert.equal(shouldOpenWeeklyPoll({fields:{weeklyPollCycle:{stringValue:'2026-08-10'}}},now),false);
+  assert.equal(shouldOpenWeeklyPoll({fields:{weeklyPollCycle:{stringValue:'2026-08-10'}}},now),true);
+  assert.equal(shouldOpenWeeklyPoll({fields:{weeklyPollCycle:{stringValue:'2026-08-10'},schedulePoll:weeklyPollFirestoreValue(now)}},now),false);
+  const stalePoll=weeklyPollFirestoreValue(Date.parse('2026-08-03T00:00:00.000Z'));
+  assert.equal(shouldOpenWeeklyPoll({fields:{weeklyPollCycle:{stringValue:'2026-08-10'},schedulePoll:stalePoll}},now),true);
   assert.equal(shouldOpenWeeklyPoll({},Date.parse('2026-08-16T13:59:59.999Z')),true);
   assert.equal(shouldOpenWeeklyPoll({},Date.parse('2026-08-16T14:00:00.000Z')),false);
 });
