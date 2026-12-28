@@ -44,6 +44,7 @@ import { APP_UPDATE_ATTEMPT_KEY, APP_UPDATE_CHECK_MS, APP_UPDATE_RETRY_MS, canRe
 import { ERROR_LOG_KEY, ERROR_LOG_UPLOAD_GAP_MS, canUploadErrorLog, describeLoggedArgs, emptyErrorLog, errorLogPayload, markErrorLogUploaded, matchInPlay, normalizeErrorLog, reachedDailyUploads, recordErrorEntry } from './error-log.js';
 import { FIRESTORE_RECOVERY_DELAY_MS, FIRESTORE_RECOVERY_KEY, isFatalFirestoreError, nextFirestoreRecovery, readFirestoreRecovery, usesWebKitStorage } from './firestore-recovery.js';
 import { cloudMatchIsAhead, hostSnapshotEntry, hostSnapshotKey, hostSnapshotToRestore, readHostSnapshot } from './host-snapshot.js';
+import { createFastTapGuard } from './fast-tap.js';
 
 const firebaseConfig={apiKey:'AIzaSyBrakbTPK7UqEChPBI6pM8-i03IcLq0IvM',authDomain:'badminton-7a1c3.firebaseapp.com',projectId:'badminton-7a1c3',storageBucket:'badminton-7a1c3.firebasestorage.app',messagingSenderId:'883534015507',appId:'1:883534015507:web:a7f6fb318151b6d07563e6',measurementId:'G-C97B98H7YW'};
 const fbApp=initializeApp(firebaseConfig);
@@ -352,7 +353,7 @@ function handleScoreRemoteKeyboard(event){
   if(decision.shouldHandle)handleScoreRemoteCode(event,code);
 }
 function handleScoreRemoteVirtualClick(event){
-  if(fastTapDispatching)return;
+  if(fastTapGuard.dispatching)return;
   if(event.detail!==0)return;
   if(scoreRemoteLearningAction){completeScoreRemoteLearning(scoreRemoteLearningAction,VIRTUAL_REMOTE_CLICK_CODE,event);return}
   handleScoreRemoteCode(event,VIRTUAL_REMOTE_CLICK_CODE);
@@ -4292,24 +4293,16 @@ $('genderGrouping').onchange=()=>applyGenderGrouping($('genderGrouping').value==
 $('scoreGenderGrouping').onclick=toggleGenderGrouping;
 $('resultGenderGrouping').onclick=toggleGenderGrouping;
 if($('scoreGenderLive'))$('scoreGenderLive').onclick=toggleGenderGrouping;
-let fastTap=null,fastTapDispatching=false,suppressNativeClick=null;
-function fastTapButton(target){return target?.closest?.('button:not(:disabled)')||null}
-document.addEventListener('pointerdown',event=>{
-  if(!['touch','pen'].includes(event.pointerType)||event.button!==0)return;
-  const button=fastTapButton(event.target);if(!button)return;
-  fastTap={button,pointerId:event.pointerId,x:event.clientX,y:event.clientY,at:performance.now()};
-},{capture:true,passive:true});
-document.addEventListener('pointercancel',()=>{fastTap=null},{capture:true,passive:true});
+const fastTapGuard=createFastTapGuard();
+document.addEventListener('pointerdown',event=>{fastTapGuard.pointerDown(event)},{capture:true,passive:true});
+document.addEventListener('pointercancel',()=>{fastTapGuard.pointerCancel()},{capture:true,passive:true});
 document.addEventListener('pointerup',event=>{
-  const tap=fastTap;fastTap=null;
-  if(!tap||tap.pointerId!==event.pointerId||tap.button!==fastTapButton(event.target)||performance.now()-tap.at>650||Math.hypot(event.clientX-tap.x,event.clientY-tap.y)>12)return;
-  suppressNativeClick={button:tap.button,until:performance.now()+700};
-  fastTapDispatching=true;try{tap.button.click()}finally{fastTapDispatching=false}
+  const button=fastTapGuard.pointerUp(event);if(!button)return;
+  fastTapGuard.beginDispatch();try{button.click()}finally{fastTapGuard.endDispatch()}
 },{capture:true,passive:true});
 document.addEventListener('click',event=>{
-  if(fastTapDispatching||!suppressNativeClick)return;
-  const pending=suppressNativeClick;suppressNativeClick=null;
-  if(performance.now()<=pending.until&&event.target?.closest?.('button')===pending.button){event.preventDefault();event.stopImmediatePropagation()}
+  if(!fastTapGuard.consumeClick())return;
+  event.preventDefault();event.stopImmediatePropagation();
 },{capture:true,passive:false});
 $('leaveBtn').addEventListener('click',()=>{localStorage.setItem(ROOM_STAY_LOGGED_OUT_KEY,'1');localStorage.setItem(ROOM_AUTO_KEY,'0');liveScoreUnsubscribe?.();stopRemoteControlChannels();chatUnsubscribe?.()},{capture:true});
 $('sendChat').onclick=sendChatMessage;
