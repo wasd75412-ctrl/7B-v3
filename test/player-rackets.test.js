@@ -102,6 +102,8 @@ test('uses an expandable racket editor instead of the old two-slot inputs',()=>{
   assert.match(html,/id="racketEditorList"/);
   assert.match(html,/id="addRacketBtn"/);
   assert.match(html,/id="profileRackets"/);
+  assert.match(html,/id="profileRacketPanel"/);
+  assert.doesNotMatch(html,/id="profileRacketPanel"[^>]*\sopen/);
   assert.doesNotMatch(html,/id="editRacket"/);
   assert.doesNotMatch(html,/id="editBackupRacket"/);
   assert.doesNotMatch(html,/id="racketEditorPanel"/);
@@ -120,6 +122,18 @@ test('keeps the player save bar in normal flow and expands each racket card',()=
   assert.match(styles,/\.racket-item>summary/);
   assert.match(main,/function renderRacketEditor/);
   assert.match(main,/keepOpen:true/);
+});
+
+test('keeps the racket list collapsed until the racket panel is opened',()=>{
+  const styles=readFileSync(new URL('../src/styles.css',import.meta.url),'utf8');
+  assert.match(html,/id="profileRacketPanel" class="profile-panel fold-panel"/);
+  assert.match(html,/id="profileRacketCount"/);
+  assert.match(main,/setRacketPanelOpen\(false\)/);
+  assert.match(main,/setRacketPanelOpen\(true\)/);
+  assert.match(main,/toggleProfileDetails/);
+  assert.match(main,/racket-summary/);
+  assert.match(styles,/\.racket-item>summary\{display:block/);
+  assert.match(styles,/\.racket-summary\{display:grid/);
 });
 
 
