@@ -278,11 +278,16 @@ test('the player card scrolls its body while the close button stays outside that
   const toolbar=styles.match(/\.player-modal-toolbar\{[^}]+\}/)?.[0]||'';
   const body=styles.match(/\.player-modal-body\{[^}]+\}/)?.[0]||'';
   assert.match(card,/overflow:hidden/);
+  assert.match(card,/touch-action:pan-y/);
   assert.doesNotMatch(toolbar,/position:\s*sticky/);
   assert.match(toolbar,/position:absolute/);
-  assert.match(body,/overflow:auto/);
+  assert.match(body,/overflow-x:hidden/);
+  assert.match(body,/overflow-y:auto/);
+  assert.match(body,/touch-action:pan-y/);
   assert.match(body,/overflow-anchor:none/);
+  assert.match(styles,/#editModal\{overflow:hidden;overscroll-behavior:none;touch-action:pan-y\}/);
   assert.match(mainSource,/querySelector\('\.player-modal-body'\)/);
+  assert.match(mainSource,/scroller\.scrollLeft=0/);
 });
 
 test('locks the page behind the next-event editor while the dialog remains scrollable',()=>{

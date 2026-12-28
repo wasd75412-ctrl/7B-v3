@@ -3730,7 +3730,14 @@ function setPlayerModalOpen(open){
     body.classList.add('player-modal-open');
     modal.classList.remove('hidden');
     const scroller=modal.querySelector('.player-modal-body');
-    if(scroller)scroller.scrollTop=0;
+    if(scroller){
+      scroller.scrollTop=0;
+      scroller.scrollLeft=0;
+      if(scroller.dataset.scrollAxisLock!=='1'){
+        scroller.dataset.scrollAxisLock='1';
+        scroller.addEventListener('scroll',()=>{if(scroller.scrollLeft)scroller.scrollLeft=0},{passive:true});
+      }
+    }
     return;
   }
   modal.classList.add('hidden');
