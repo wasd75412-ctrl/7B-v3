@@ -3732,6 +3732,11 @@ function setPlayerModalOpen(open){
   body.classList.remove('player-modal-open');body.style.top='';
   window.scrollTo(0,playerModalScrollY);
 }
+function collectRacketDraftFromDom(){const list=$('racketEditorList');if(!list)return;list.querySelectorAll('[data-racket-field]').forEach(el=>{const index=Number(el.dataset.racketIndex),field=el.dataset.racketField;if(!Number.isInteger(index)||!profileRacketDraft[index]||!field)return;profileRacketDraft[index]={...profileRacketDraft[index],[field]:el.value}})}
+function racketDraftSignature(rows){return JSON.stringify((Array.isArray(rows)?rows:[]).map(normalizePlayerRacket).filter(playerRacketFilled))}
+function syncRacketsDirtyFromDraft(){profileDirty.rackets=racketDraftSignature(profileRacketDraft)!==racketDraftSignature(profileOriginal?.rackets)}
+function profileHasUnsavedChanges(){if(!editId||!profileOriginal)return false;collectRacketDraftFromDom();syncRacketsDirtyFromDraft();const name=($('editName')?.value||'').trim(),gender=normalizePlayerGender($('editGender')?.value),birthday=birthdayFromInputValue($('editBirthday')?.value),note=($('editNote')?.value||'').trim();return name!==(profileOriginal.name||'')||gender!==profileOriginal.gender||birthday.birthMonth!==profileOriginal.birthMonth||birthday.birthDay!==profileOriginal.birthDay||note!==(profileOriginal.note||'')||profileDirty.rackets||pendingAvatar!==null}
+function requestClosePlayerModal(){if(profileHasUnsavedChanges()&&!confirm('尚未儲存，確定關閉？'))return;closePlayerModal()}
 function closePlayerModal(){setPlayerModalOpen(false)}
 function openEdit(id){editId=id;const p=player(id),birthday=normalizePlayerBirthday(p?.birthMonth,p?.birthDay);pendingAvatar=null;profileOriginal={name:p?.name||'',gender:normalizePlayerGender(p?.gender),birthMonth:birthday.birthMonth,birthDay:birthday.birthDay,rackets:normalizePlayerRackets(p),note:p?.note||''};profileDirty={name:false,gender:false,birthday:false,rackets:false,note:false};profileRacketDraft=profileOriginal.rackets.map(item=>({...item}));$('editName').value=profileOriginal.name;$('editGender').value=profileOriginal.gender;$('editBirthday').value=birthdayInputValue(birthday.birthMonth,birthday.birthDay);$('editNote').value=profileOriginal.note;renderRacketEditor();if($('racketEditorPanel'))$('racketEditorPanel').open=false;refreshProfilePreview();updateProfilePermissions();setPlayerModalOpen(true)}
 function compressPhoto(file){
@@ -3781,7 +3786,7 @@ async function claimEditedPlayer(){
     reconcilePushSubscription().catch(()=>{});
   }catch(error){alert(`認領失敗：${formatError(error)}`)}
 }
-async function saveEdit(){const p=player(editId);if(!canEditPlayer(p))return alert('你只能修改自己的資料。');const n=$('editName').value.trim(),currentGender=normalizePlayerGender($('editGender').value),birthdayRaw=$('editBirthday').value,birthday=birthdayFromInputValue(birthdayRaw);if(profileDirty.name&&!n)return alert('姓名不可空白');if(String(birthdayRaw||'').trim()&&!birthday.birthMonth)return alert('生日不正確');if(profileDirty.name&&state.roster.some(x=>x.id!==editId&&x.name===n))return alert('已有相同姓名');const updated={id:p.id};if(profileDirty.name)updated.name=n;if(profileDirty.gender||currentGender!==profileOriginal?.gender)updated.gender=currentGender;if(profileDirty.birthday||birthday.birthMonth!==profileOriginal?.birthMonth||birthday.birthDay!==profileOriginal?.birthDay){updated.birthMonth=birthday.birthMonth;updated.birthDay=birthday.birthDay}if(profileDirty.rackets)Object.assign(updated,applyPlayerRackets({},profileRacketDraft.filter(playerRacketFilled)));if(profileDirty.note)updated.note=$('editNote').value.trim();if(pendingAvatar!==null)updated.avatar=pendingAvatar;if(Object.keys(updated).length===1){closePlayerModal();return}try{if(isHost){Object.assign(p,updated);renderAll();await saveNow()}else{await saveSelfPlayer(updated);Object.assign(p,updated);renderAll()}closePlayerModal();alert('球員資料已儲存。');if(ownedPlayerId()===p.id)checkBirthdayWish()}catch(e){alert('球員資料儲存失敗：'+formatError(e))}}
+async function saveEdit(){const p=player(editId);if(!canEditPlayer(p))return alert('你只能修改自己的資料。');const n=$('editName').value.trim(),currentGender=normalizePlayerGender($('editGender').value),birthdayRaw=$('editBirthday').value,birthday=birthdayFromInputValue(birthdayRaw);if(profileDirty.name&&!n)return alert('姓名不可空白');if(String(birthdayRaw||'').trim()&&!birthday.birthMonth)return alert('生日不正確');if(profileDirty.name&&state.roster.some(x=>x.id!==editId&&x.name===n))return alert('已有相同姓名');const updated={id:p.id};if(profileDirty.name)updated.name=n;if(profileDirty.gender||currentGender!==profileOriginal?.gender)updated.gender=currentGender;if(profileDirty.birthday||birthday.birthMonth!==profileOriginal?.birthMonth||birthday.birthDay!==profileOriginal?.birthDay){updated.birthMonth=birthday.birthMonth;updated.birthDay=birthday.birthDay}collectRacketDraftFromDom();syncRacketsDirtyFromDraft();if(profileDirty.rackets)Object.assign(updated,applyPlayerRackets({},profileRacketDraft.filter(playerRacketFilled)));if(profileDirty.note)updated.note=$('editNote').value.trim();if(pendingAvatar!==null)updated.avatar=pendingAvatar;if(Object.keys(updated).length===1){closePlayerModal();return}try{if(isHost){Object.assign(p,updated);renderAll();await saveNow()}else{await saveSelfPlayer(updated);Object.assign(p,updated);renderAll()}closePlayerModal();alert('球員資料已儲存。');if(ownedPlayerId()===p.id)checkBirthdayWish()}catch(e){alert('球員資料儲存失敗：'+formatError(e))}}
 async function addPlayerRecord(){
   const input=$('newName'),button=$('addPlayer'),name=input.value.trim(),gender=normalizePlayerGender($('newPlayerGender')?.value),birthdayRaw=$('newPlayerBirthday')?.value,birthday=birthdayFromInputValue(birthdayRaw);
   if(!name)return;
@@ -4421,10 +4426,10 @@ window.visualViewport?.addEventListener('scroll',syncChatKeyboardViewport);
 $('editGender').addEventListener('change',()=>profileDirty.gender=true);
 $('editBirthday').addEventListener('input',()=>profileDirty.birthday=true);
 $('addPlayer').onclick=addPlayerRecord;
-$('closeEdit').onclick=closePlayerModal;
-$('closeEditTop').onclick=closePlayerModal;
-$('editModal').addEventListener('click',event=>{if(event.target===$('editModal'))closePlayerModal()});
-document.addEventListener('keydown',event=>{if(event.key==='Escape'&&!$('editModal').classList.contains('hidden'))closePlayerModal()});
+$('closeEdit').onclick=requestClosePlayerModal;
+$('closeEditTop').onclick=requestClosePlayerModal;
+$('editModal').addEventListener('click',event=>{if(event.target===$('editModal'))requestClosePlayerModal()});
+document.addEventListener('keydown',event=>{if(event.key==='Escape'&&!$('editModal').classList.contains('hidden'))requestClosePlayerModal()});
 $('deletePlayer').onclick=()=>{
   const record=player(editId),result=deletePlayerFromState(state,editId);
   if(result.reason==='active-match')return alert('這位球員正在未結束的比賽中，請先完成或撤銷該場比賽後再刪除。');

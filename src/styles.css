@@ -5222,3 +5222,13 @@ html.android-device .splash.hide{pointer-events:none!important;visibility:hidden
 .racket-tension{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;align-items:center}
 .racket-tension span{font-weight:950;color:var(--muted)}
 .racket-item-actions{display:flex;justify-content:flex-end}
+
+.player-edit-actions{
+  position:sticky;
+  bottom:0;
+  z-index:9;
+  margin-top:14px;
+  padding:10px 0 calc(4px + env(safe-area-inset-bottom));
+  background:inherit;
+  box-shadow:0 -16px 20px rgba(2,12,22,.28)
+}
