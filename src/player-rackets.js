@@ -107,7 +107,7 @@ export function formatPlayerRacket(racket){
   const item=normalizePlayerRacket(racket);
   const name=[racketBrandLabel(item),item.model].filter(Boolean).join(' ');
   const tension=item.tension?`${item.tension}${RACKET_TENSION_UNIT}`:'';
-  return [name,tension,item.string].filter(Boolean).join(' · ');
+  return [name,item.string,tension].filter(Boolean).join(' · ');
 }
 
 function legacyRacketEntry(name,tension,string){
