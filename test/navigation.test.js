@@ -271,6 +271,20 @@ test('labels historical poll choices by date, venue, and vote count and leaves t
   assert.doesNotMatch(html,/id="editNextEventEndTime"[^>]*readonly/);
 });
 
+test('the player card scrolls its body while the close button stays outside that scroller',()=>{
+  assert.match(html,/id="editModal"[\s\S]*class="player-modal-toolbar"[\s\S]*class="player-modal-body"/);
+  assert.match(html,/class="player-modal-body"[\s\S]*id="closeEdit"/);
+  const card=styles.match(/body>\.modal \.player-profile-modal-card\{[^}]+\}/)?.[0]||'';
+  const toolbar=styles.match(/\.player-modal-toolbar\{[^}]+\}/)?.[0]||'';
+  const body=styles.match(/\.player-modal-body\{[^}]+\}/)?.[0]||'';
+  assert.match(card,/overflow:hidden/);
+  assert.doesNotMatch(toolbar,/position:\s*sticky/);
+  assert.match(toolbar,/position:absolute/);
+  assert.match(body,/overflow:auto/);
+  assert.match(body,/overflow-anchor:none/);
+  assert.match(mainSource,/querySelector\('\.player-modal-body'\)/);
+});
+
 test('locks the page behind the next-event editor while the dialog remains scrollable',()=>{
   assert.match(mainSource,/function setNextEventEditorOpen\(open\)/);
   assert.match(mainSource,/body\.style\.top=`-\$\{nextEventEditorScrollY\}px`/);
