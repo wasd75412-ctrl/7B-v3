@@ -104,9 +104,22 @@ test('uses an expandable racket editor instead of the old two-slot inputs',()=>{
   assert.match(html,/id="profileRackets"/);
   assert.doesNotMatch(html,/id="editRacket"/);
   assert.doesNotMatch(html,/id="editBackupRacket"/);
+  assert.doesNotMatch(html,/id="racketEditorPanel"/);
   assert.match(main,/normalizePlayerRackets/);
   assert.match(main,/addRacketBtn/);
   assert.match(main,/RACKET_BRANDS/);
+  assert.match(main,/data-racket-save/);
+  assert.match(main,/data-racket-remove/);
+});
+
+test('keeps the player save bar in normal flow and expands each racket card',()=>{
+  const styles=readFileSync(new URL('../src/styles.css',import.meta.url),'utf8');
+  const actions=styles.match(/\.player-edit-actions\{[^}]+\}/)?.[0]||'';
+  assert.match(html,/class="toolbar player-edit-actions"/);
+  assert.doesNotMatch(actions,/position:\s*sticky/);
+  assert.match(styles,/\.racket-item>summary/);
+  assert.match(main,/function renderRacketEditor/);
+  assert.match(main,/keepOpen:true/);
 });
 
 
