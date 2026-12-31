@@ -4,7 +4,7 @@ import Photos
 enum RecordingVault {
     private static let folderName = "recordings"
 
-    static func keep(_ source: URL, roomId: String, startedAt: Date) -> URL {
+    static func keep(_ source: URL, roomId: String, startedAt: Date, endedAt: Date) -> URL {
         let directory = directoryURL()
         let name = UUID().uuidString + ".mov"
         let dest = directory.appendingPathComponent(name)
@@ -14,14 +14,14 @@ enum RecordingVault {
             try? FileManager.default.copyItem(at: source, to: dest)
             try? FileManager.default.removeItem(at: source)
         }
-        writeMeta(name: name, roomId: roomId, startedAt: startedAt, photosSaved: false)
+        writeMeta(name: name, roomId: roomId, startedAt: startedAt, endedAt: endedAt, photosSaved: false)
         return dest
     }
 
     static func markPhotosSaved(_ file: URL) {
         let name = file.lastPathComponent
         guard let meta = readMeta(name: name) else { return }
-        writeMeta(name: name, roomId: meta["roomId"] as? String ?? "", startedAt: Date(timeIntervalSince1970: (meta["startedAt"] as? Double) ?? Date().timeIntervalSince1970), photosSaved: true)
+        writeMeta(name: name, roomId: meta["roomId"] as? String ?? "", startedAt: dateValue(meta["startedAt"]), endedAt: dateValue(meta["endedAt"]), photosSaved: true)
     }
 
     static func remove(_ file: URL) {
@@ -58,14 +58,15 @@ enum RecordingVault {
 
     private static func queueUpload(file: URL, meta: [String: Any]) {
         let roomId = (meta["roomId"] as? String ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
-        let started = Date(timeIntervalSince1970: (meta["startedAt"] as? Double) ?? Date().timeIntervalSince1970)
+        let started = dateValue(meta["startedAt"])
+        let ended = dateValue(meta["endedAt"])
         guard !roomId.isEmpty else {
             remove(file)
             return
         }
         let copy = FileManager.default.temporaryDirectory.appendingPathComponent("7b-recover-\(UUID().uuidString).\(file.pathExtension)")
         try? FileManager.default.copyItem(at: file, to: copy)
-        RecordingUploadQueue.shared.take(file: copy, roomId: roomId, startedAt: started, endedAt: Date())
+        RecordingUploadQueue.shared.take(file: copy, roomId: roomId, startedAt: started, endedAt: ended)
         remove(file)
     }
 
@@ -80,10 +81,17 @@ enum RecordingVault {
         directoryURL().appendingPathComponent(name + ".json")
     }
 
-    private static func writeMeta(name: String, roomId: String, startedAt: Date, photosSaved: Bool) {
+    private static func dateValue(_ value: Any?) -> Date {
+        if let seconds = value as? Double { return Date(timeIntervalSince1970: seconds) }
+        if let seconds = value as? NSNumber { return Date(timeIntervalSince1970: seconds.doubleValue) }
+        return Date()
+    }
+
+    private static func writeMeta(name: String, roomId: String, startedAt: Date, endedAt: Date, photosSaved: Bool) {
         let payload: [String: Any] = [
             "roomId": roomId,
             "startedAt": startedAt.timeIntervalSince1970,
+            "endedAt": endedAt.timeIntervalSince1970,
             "photosSaved": photosSaved
         ]
         if let data = try? JSONSerialization.data(withJSONObject: payload) {

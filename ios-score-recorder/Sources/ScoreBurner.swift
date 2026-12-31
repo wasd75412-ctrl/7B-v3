@@ -1,4 +1,5 @@
 import AVFoundation
+import CoreMedia
 import CoreImage
 import UIKit
 
@@ -74,17 +75,37 @@ enum ScoreBurner {
 
         var audioOutput: AVAssetReaderTrackOutput?
         var audioInput: AVAssetWriterInput?
+        let sourceHasAudio = asset.tracks(withMediaType: .audio).first != nil
         if let audioTrack = asset.tracks(withMediaType: .audio).first {
-            let output = AVAssetReaderTrackOutput(track: audioTrack, outputSettings: nil)
-            output.alwaysCopiesSampleData = false
-            let input = AVAssetWriterInput(mediaType: .audio, outputSettings: nil)
-            input.expectsMediaDataInRealTime = false
-            if reader.canAdd(output), writer.canAdd(input) {
-                reader.add(output)
-                writer.add(input)
-                audioOutput = output
-                audioInput = input
+            var channels = 1
+            var sampleRate = 44100.0
+            if let formatDescription = audioTrack.formatDescriptions.first {
+                let format = formatDescription as! CMAudioFormatDescription
+                if let asbd = CMAudioFormatDescriptionGetStreamBasicDescription(format)?.pointee {
+                    channels = max(1, Int(asbd.mChannelsPerFrame))
+                    if asbd.mSampleRate > 0 { sampleRate = asbd.mSampleRate }
+                }
             }
+            let output = AVAssetReaderTrackOutput(track: audioTrack, outputSettings: [
+                AVFormatIDKey: kAudioFormatLinearPCM,
+                AVLinearPCMIsBigEndianKey: false,
+                AVLinearPCMIsFloatKey: false,
+                AVLinearPCMBitDepthKey: 16,
+                AVLinearPCMIsNonInterleaved: false
+            ])
+            output.alwaysCopiesSampleData = false
+            let input = AVAssetWriterInput(mediaType: .audio, outputSettings: [
+                AVFormatIDKey: kAudioFormatMPEG4AAC,
+                AVSampleRateKey: sampleRate,
+                AVNumberOfChannelsKey: channels,
+                AVEncoderBitRateKey: 128000
+            ])
+            input.expectsMediaDataInRealTime = false
+            guard reader.canAdd(output), writer.canAdd(input) else { return nil }
+            reader.add(output)
+            writer.add(input)
+            audioOutput = output
+            audioInput = input
         }
 
         guard writer.startWriting() else {
@@ -179,7 +200,19 @@ enum ScoreBurner {
             }
         }
         done.wait()
-        return writer.status == .completed ? outputURL : nil
+        guard writer.status == .completed else { return nil }
+        if sourceHasAudio {
+            let written = AVURLAsset(url: outputURL)
+            let audioReady = DispatchGroup()
+            audioReady.enter()
+            written.loadValuesAsynchronously(forKeys: ["tracks"]) { audioReady.leave() }
+            audioReady.wait()
+            if written.tracks(withMediaType: .audio).isEmpty {
+                try? FileManager.default.removeItem(at: outputURL)
+                return nil
+            }
+        }
+        return outputURL
     }
 
     private static func stamp(_ source: CVPixelBuffer, pool: CVPixelBufferPool, overlay: CIImage) -> CVPixelBuffer? {

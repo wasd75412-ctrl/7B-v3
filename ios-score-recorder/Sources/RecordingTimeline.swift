@@ -109,11 +109,11 @@ enum RecordingTimeline {
     }
 
     private static func match(from entry: [String: Any], names: [String: String], historyScores: Bool) -> [TimelineMatch] {
-        if truth(entry["testMode"]) { return [] }
+        if truth(entry["testMode"]) || truth(entry["practice"]) { return [] }
         let started = parseTime(entry["startedAt"])
         let ended = parseTime(entry["endedAt"])
-        let start = started > 0 ? started : ended
-        if start <= 0 { return [] }
+        if started <= 0 { return [] }
+        let start = started
         let scores = scorePair(entry, historyScores: historyScores)
         return [TimelineMatch(
             startMs: start,
@@ -195,6 +195,13 @@ enum RecordingTimeline {
     }
 
     private static func isoDate(_ value: String) -> Date? {
+        let posix = DateFormatter()
+        posix.locale = Locale(identifier: "en_US_POSIX")
+        posix.timeZone = TimeZone(secondsFromGMT: 0)
+        for format in ["yyyy-MM-dd'T'HH:mm:ss.SSSXXXXX", "yyyy-MM-dd'T'HH:mm:ssXXXXX", "yyyy-MM-dd'T'HH:mm:ss.SSSZ", "yyyy-MM-dd'T'HH:mm:ssZ"] {
+            posix.dateFormat = format
+            if let date = posix.date(from: value) { return date }
+        }
         let fractional = ISO8601DateFormatter()
         fractional.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
         if let date = fractional.date(from: value) { return date }
