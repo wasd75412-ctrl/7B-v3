@@ -20,6 +20,7 @@ final class MatchRecorder: NSObject, ObservableObject, AVCaptureFileOutputRecord
     private var recordAttempts = 0
     private var recordingQueued = false
     private var startedAt: Date?
+    private var endedAt: Date?
     private var originalSaved = false
     private var movieOrientation = UIInterfaceOrientation.landscapeRight
     private var marks: [(date: Date, board: Scoreboard)] = []
@@ -36,8 +37,10 @@ final class MatchRecorder: NSObject, ObservableObject, AVCaptureFileOutputRecord
         AVCaptureDevice.requestAccess(for: .video) { [weak self] camera in
             guard let self else { return }
             guard camera else { self.present("需要允許相機權限。"); return }
-            AVCaptureDevice.requestAccess(for: .audio) { [weak self] _ in
-                self?.queue.async { self?.configureAndStart() }
+            AVCaptureDevice.requestAccess(for: .audio) { [weak self] mic in
+                guard let self else { return }
+                guard mic else { self.present("需要允許麥克風權限。"); return }
+                self.queue.async { self.configureAndStart() }
             }
         }
     }
@@ -94,6 +97,7 @@ final class MatchRecorder: NSObject, ObservableObject, AVCaptureFileOutputRecord
     private func configureAndStart() {
         guard !configured else { return }
         configured = true
+        configureAudioSession()
         session.beginConfiguration()
         session.sessionPreset = .high
         let cameraReady = installCamera()
@@ -144,6 +148,9 @@ final class MatchRecorder: NSObject, ObservableObject, AVCaptureFileOutputRecord
             connection.isEnabled = true
             CaptureOrientation.apply(connection, interface: movieOrientation)
         }
+        if let connection = output.connection(with: .audio) {
+            connection.isEnabled = true
+        }
         output.startRecording(to: url, recordingDelegate: self)
     }
 
@@ -155,12 +162,24 @@ final class MatchRecorder: NSObject, ObservableObject, AVCaptureFileOutputRecord
             return false
         }
         session.addInput(cameraInput)
-        if let mic = AVCaptureDevice.default(for: .audio),
-           let micInput = try? AVCaptureDeviceInput(device: mic),
-           session.canAddInput(micInput) {
-            session.addInput(micInput)
+        guard let mic = AVCaptureDevice.default(for: .audio),
+              let micInput = try? AVCaptureDeviceInput(device: mic),
+              session.canAddInput(micInput) else {
+            present("無法啟動麥克風。")
+            return false
         }
+        session.addInput(micInput)
         return true
+    }
+
+    private func configureAudioSession() {
+        let audio = AVAudioSession.sharedInstance()
+        do {
+            try audio.setCategory(.playAndRecord, mode: .videoRecording, options: [.defaultToSpeaker, .allowBluetooth])
+            try audio.setActive(true)
+        } catch {
+            present("無法啟動麥克風。")
+        }
     }
 
     func fileOutput(_ output: AVCaptureFileOutput, didStartRecordingTo fileURL: URL, from connections: [AVCaptureConnection]) {
@@ -178,12 +197,14 @@ final class MatchRecorder: NSObject, ObservableObject, AVCaptureFileOutputRecord
             guard let self else { return }
             if intent == .save, recordingSucceeded(error) {
                 pendingURL = outputFileURL
+                if self.endedAt == nil { self.endedAt = Date() }
                 DispatchQueue.main.async { self.persist(outputFileURL) }
                 return
             }
             let bytes = (try? FileManager.default.attributesOfItem(atPath: outputFileURL.path)[.size] as? NSNumber)?.int64Value ?? 0
             if intent == .save, recordingSucceeded(error) || bytes > 0 {
                 pendingURL = outputFileURL
+                if self.endedAt == nil { self.endedAt = Date() }
                 DispatchQueue.main.async { self.persist(outputFileURL) }
                 return
             }
@@ -195,6 +216,7 @@ final class MatchRecorder: NSObject, ObservableObject, AVCaptureFileOutputRecord
             }
             if bytes > 0 {
                 pendingURL = outputFileURL
+                if self.endedAt == nil { self.endedAt = Date() }
                 DispatchQueue.main.async { self.status = "可保存" }
                 return
             }
@@ -234,7 +256,7 @@ final class MatchRecorder: NSObject, ObservableObject, AVCaptureFileOutputRecord
                 return
             }
             if self.session.isRunning { self.session.stopRunning() }
-            let durable = RecordingVault.keep(url, roomId: self.roomId, startedAt: self.startedAt ?? Date())
+            let durable = RecordingVault.keep(url, roomId: self.roomId, startedAt: self.startedAt ?? Date(), endedAt: self.endedAt ?? Date())
             self.pendingURL = durable
             DispatchQueue.main.async {
                 self.status = "保存中…"
@@ -288,9 +310,10 @@ final class MatchRecorder: NSObject, ObservableObject, AVCaptureFileOutputRecord
 
     private func finishSaved(original: URL, upload: URL) {
         let started = startedAt ?? Date()
+        let ended = endedAt ?? Date()
         let copy = FileManager.default.temporaryDirectory.appendingPathComponent("7b-upload-\(UUID().uuidString).\(upload.pathExtension)")
         try? FileManager.default.copyItem(at: upload, to: copy)
-        RecordingUploadQueue.shared.take(file: copy, roomId: roomId, startedAt: started, endedAt: Date())
+        RecordingUploadQueue.shared.take(file: copy, roomId: roomId, startedAt: started, endedAt: ended)
         if upload != original { try? FileManager.default.removeItem(at: upload) }
         RecordingVault.remove(original)
         queue.async { [weak self] in self?.pendingURL = nil }

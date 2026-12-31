@@ -19,7 +19,9 @@ test('iPhone timeline uses the same game chapters as the console upload', () => 
   assert.match(timeline, /：/);
   assert.match(timeline, /錄影結束/);
   assert.match(timeline, /testMode/);
-  assert.match(timeline, /started > 0 \? started : ended/);
+  assert.match(timeline, /if started <= 0 \{ return \[\] \}/);
+  assert.match(timeline, /practice/);
+  assert.match(timeline, /en_US_POSIX/);
   assert.match(timeline, /end >= match\.startMs/);
   assert.match(timeline, /Asia\/Taipei/);
   assert.match(timeline, /僅今日自動上傳|sameDay/);
@@ -97,4 +99,18 @@ test('iPhone saves the original clip before burning scores or uploading', () => 
   assert.ok(persist.indexOf('saveOriginalThenBurn') < persist.indexOf('ScoreBurner.export'));
   assert.match(recorder, /func leaveIfIdle\(\) \{[\s\S]*stopSaving\(\)/);
   assert.match(read('ios-score-recorder/Sources/RecorderViewController.swift'), /didEnterBackgroundNotification/);
+});
+
+test('iPhone keeps recorded audio and uses official match start times', () => {
+  assert.match(recorder, /需要允許麥克風權限/);
+  assert.match(recorder, /setCategory\(\.playAndRecord, mode: \.videoRecording/);
+  assert.match(recorder, /connection\(with: \.audio\)/);
+  assert.match(recorder, /endedAt: self\.endedAt \?\? Date\(\)/);
+  assert.match(recorder, /endedAt: ended/);
+  assert.match(burner, /kAudioFormatMPEG4AAC/);
+  assert.match(burner, /kAudioFormatLinearPCM/);
+  assert.match(burner, /sourceHasAudio/);
+  assert.doesNotMatch(burner, /outputSettings: nil/);
+  assert.match(timeline, /practice/);
+  assert.match(read('ios-score-recorder/Sources/RecordingVault.swift'), /endedAt/);
 });
