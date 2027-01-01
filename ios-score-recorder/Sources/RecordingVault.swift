@@ -6,7 +6,8 @@ enum RecordingVault {
 
     static func keep(_ source: URL, roomId: String, startedAt: Date, endedAt: Date) -> URL {
         let directory = directoryURL()
-        let name = UUID().uuidString + ".mov"
+        let ext = source.pathExtension.isEmpty ? "mp4" : source.pathExtension
+        let name = UUID().uuidString + "." + ext
         let dest = directory.appendingPathComponent(name)
         do {
             try FileManager.default.moveItem(at: source, to: dest)
