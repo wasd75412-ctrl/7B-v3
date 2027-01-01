@@ -11,6 +11,8 @@ const uploader = read('ios-score-recorder/Sources/YouTubeUploader.swift');
 const queue = read('ios-score-recorder/Sources/RecordingUploadQueue.swift');
 const recorder = read('ios-score-recorder/Sources/MatchRecorder.swift');
 const burner = read('ios-score-recorder/Sources/ScoreBurner.swift');
+const encoder = read('ios-score-recorder/Sources/LiveScoreEncoder.swift');
+const overlay = read('ios-score-recorder/Sources/ScoreOverlay.swift');
 const root = read('ios-score-recorder/Sources/SevenBScoreRecorderApp.swift');
 
 test('iPhone timeline uses the same game chapters as the console upload', () => {
@@ -52,24 +54,30 @@ test('iPhone uploads today\'s clip to the unlisted 7B playlist on Wi-Fi', () => 
   assert.match(account, /883534015507-sjm09ds6ejoqmtld65apceeg701d0jq8.apps.googleusercontent.com/);
   assert.match(read('ios-score-recorder/Sources/Info.plist'), /com.googleusercontent.apps.883534015507-sjm09ds6ejoqmtld65apceeg701d0jq8/);
   assert.match(read('ios-score-recorder/project.yml'), /com.googleusercontent.apps.883534015507-sjm09ds6ejoqmtld65apceeg701d0jq8/);
-  for (const source of [timeline, history, network, account, uploader, queue, recorder, burner]) {
+  for (const source of [timeline, history, network, account, uploader, queue, recorder, burner, encoder, overlay]) {
     assert.doesNotMatch(source, /(?<!\.)\basync\b|\bawait\b|@MainActor/);
   }
 });
 
 
 
-test('iPhone save keeps the camera bitrate and draws a smaller scoreboard', () => {
+test('iPhone records 1080p and draws the scoreboard while encoding', () => {
   assert.match(recorder, /hd1920x1080/);
-  assert.match(burner, /estimatedDataRate/);
-  assert.match(burner, /AVAssetWriter/);
-  assert.match(burner, /expectsMediaDataInRealTime = false/);
-  assert.match(burner, /canvas\.width \* 0\.24/);
-  assert.match(burner, /saveGState/);
-  assert.match(burner, /clip\(to: rect\)/);
-  assert.match(burner, /restoreGState/);
-  assert.doesNotMatch(burner, /AVAssetExportPresetHighestQuality/);
-  assert.doesNotMatch(burner, /AVVideoCompositionCoreAnimationTool/);
+  assert.match(recorder, /AVCaptureVideoDataOutput/);
+  assert.match(recorder, /AVCaptureAudioDataOutput/);
+  assert.match(recorder, /LiveScoreEncoder/);
+  assert.match(encoder, /AVVideoCodecType\.hevc/);
+  assert.match(encoder, /canvas\.width \* canvas\.height \* 8/);
+  assert.match(encoder, /12_000_000/);
+  assert.match(encoder, /expectsMediaDataInRealTime = true/);
+  assert.match(encoder, /movieFragmentInterval = CMTime\(seconds: 10/);
+  assert.match(overlay, /canvas\.width \* 0\.24/);
+  assert.match(overlay, /saveGState/);
+  assert.match(overlay, /clip\(to: rect\)/);
+  assert.match(overlay, /restoreGState/);
+  assert.doesNotMatch(recorder, /AVCaptureMovieFileOutput/);
+  assert.doesNotMatch(recorder, /寫入比分/);
+  assert.doesNotMatch(encoder, /AVAssetExportPresetHighestQuality/);
 });
 
 test('iPhone opens past yesterday\'s clip and saves a YouTube mp4', () => {
@@ -79,24 +87,22 @@ test('iPhone opens past yesterday\'s clip and saves a YouTube mp4', () => {
   assert.match(burner, /lastVideo == CMTime\.negativeInfinity/);
 });
 
-test('iPhone save releases each scored frame and keeps the original clip if the burn fails', () => {
-  assert.match(burner, /autoreleasepool/);
-  assert.match(burner, /preparedOverlays/);
-  assert.match(burner, /DispatchQueue\.main\.sync/);
-  assert.match(burner, /kCVPixelBufferMetalCompatibilityKey/);
+test('iPhone save keeps the scored clip if Photos write is interrupted', () => {
+  assert.match(encoder, /kCVPixelBufferMetalCompatibilityKey/);
   assert.match(recorder, /RecordingVault\.keep/);
-  assert.match(recorder, /saveOriginalThenBurn/);
-  assert.match(recorder, /movieFragmentInterval = CMTime\(seconds: 10/);
-  assert.doesNotMatch(recorder, /movieFragmentInterval = \.invalid/);
+  assert.match(recorder, /saveScoredClip/);
+  assert.match(encoder, /movieFragmentInterval = CMTime\(seconds: 10/);
+  assert.doesNotMatch(encoder, /movieFragmentInterval = \.invalid/);
   assert.match(read('ios-score-recorder/Sources/RecordingVault.swift'), /photosSaved/);
   assert.match(root, /RecordingVault\.recover\(\)/);
 });
 
-test('iPhone saves the original clip before burning scores or uploading', () => {
-  const persist = recorder.slice(recorder.indexOf('private func persist'), recorder.indexOf('private func exportSamples'));
+test('iPhone saves the scored clip before uploading', () => {
+  const persist = recorder.slice(recorder.indexOf('private func persist'), recorder.indexOf('private func savePhoto'));
   assert.match(persist, /RecordingVault\.keep/);
-  assert.match(persist, /saveOriginalThenBurn/);
-  assert.ok(persist.indexOf('saveOriginalThenBurn') < persist.indexOf('ScoreBurner.export'));
+  assert.match(persist, /saveScoredClip/);
+  assert.ok(persist.indexOf('saveScoredClip') < persist.indexOf('RecordingUploadQueue.shared.take'));
+  assert.doesNotMatch(persist, /ScoreBurner\.export/);
   assert.match(recorder, /func leaveIfIdle\(\) \{[\s\S]*stopSaving\(\)/);
   assert.match(read('ios-score-recorder/Sources/RecorderViewController.swift'), /didEnterBackgroundNotification/);
 });
@@ -107,6 +113,8 @@ test('iPhone keeps recorded audio and uses official match start times', () => {
   assert.match(recorder, /connection\(with: \.audio\)/);
   assert.match(recorder, /endedAt: self\.endedAt \?\? Date\(\)/);
   assert.match(recorder, /endedAt: ended/);
+  assert.match(encoder, /kAudioFormatMPEG4AAC/);
+  assert.match(recorder, /AVCaptureAudioDataOutput/);
   assert.match(burner, /kAudioFormatMPEG4AAC/);
   assert.match(burner, /kAudioFormatLinearPCM/);
   assert.match(burner, /sourceHasAudio/);
