@@ -1,6 +1,6 @@
 import { getBlobStore as getStore } from './lib/blob-store.mjs';
 import { openingNoticeTargets } from '../../src/opening-notice.js';
-import { mergeSystemInbox, normalizeSystemInbox } from '../../src/inbox.js';
+import { mergeSystemInbox, normalizeDeletedInboxIds, normalizeSystemInbox, visibleSystemInbox } from '../../src/inbox.js';
 import { PUSH_STORE, configureWebPush, isExpiredSubscriptionError, jsonResponse, roomSubscriptions, sendWebPush, validRoomId } from './lib/push-shared.mjs';
 
 const FIREBASE_PROJECT='badminton-7a1c3';
@@ -36,23 +36,25 @@ function firestoreUrl(roomId){
 }
 
 async function getRoom(roomId){
-  const response=await fetch(`${firestoreUrl(roomId)}&mask.fieldPaths=hostToken&mask.fieldPaths=roster&mask.fieldPaths=systemInbox`,{headers:{accept:'application/json'}});
+  const response=await fetch(`${firestoreUrl(roomId)}&mask.fieldPaths=hostToken&mask.fieldPaths=roster&mask.fieldPaths=systemInbox&mask.fieldPaths=deletedInboxIds`,{headers:{accept:'application/json'}});
   if(!response.ok)throw new Error(`Firestore ${roomId}: ${response.status}`);
   const document=await response.json();
   return {
     hostToken:String(decodeFirestoreValue(document?.fields?.hostToken)||''),
     roster:decodeFirestoreValue(document?.fields?.roster)||[],
-    systemInbox:decodeFirestoreValue(document?.fields?.systemInbox)||[]
+    systemInbox:decodeFirestoreValue(document?.fields?.systemInbox)||[],
+    deletedInboxIds:decodeFirestoreValue(document?.fields?.deletedInboxIds)||[]
   };
 }
 
-async function saveInbox(roomId,systemInbox){
-  const url=`${firestoreUrl(roomId)}&updateMask.fieldPaths=systemInbox&updateMask.fieldPaths=updatedAt`;
+async function saveInbox(roomId,systemInbox,deletedInboxIds){
+  const url=`${firestoreUrl(roomId)}&updateMask.fieldPaths=systemInbox&updateMask.fieldPaths=deletedInboxIds&updateMask.fieldPaths=updatedAt`;
   const response=await fetch(url,{
     method:'PATCH',
     headers:{'content-type':'application/json'},
     body:JSON.stringify({fields:{
       systemInbox:encodeFirestoreValue(systemInbox),
+      deletedInboxIds:encodeFirestoreValue(deletedInboxIds),
       updatedAt:{timestampValue:new Date().toISOString()}
     }})
   });
@@ -72,8 +74,9 @@ export async function sendInboxTest({roomId,hostToken='',room=null,store=null,pu
     optionId:'',
     pollCreatedAt:''
   };
-  const systemInbox=mergeSystemInbox([testItem],normalizeSystemInbox(loaded.systemInbox).filter(item=>item.id!==TEST_INBOX_ID));
-  await saveInbox(roomId,systemInbox);
+  const deletedInboxIds=normalizeDeletedInboxIds(loaded.deletedInboxIds).filter(id=>id!==TEST_INBOX_ID);
+  const systemInbox=visibleSystemInbox(mergeSystemInbox([testItem],normalizeSystemInbox(loaded.systemInbox).filter(item=>item.id!==TEST_INBOX_ID)),deletedInboxIds);
+  await saveInbox(roomId,systemInbox,deletedInboxIds);
 
   const pushSettings=push||configureWebPush();
   if(!pushSettings)return {error:'手機通知服務尚未完成設定。',status:503,inbox:true};

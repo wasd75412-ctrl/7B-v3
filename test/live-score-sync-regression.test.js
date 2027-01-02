@@ -66,6 +66,13 @@ function harness(liveMatch=current,overrides={}){
     normalizeNextEvents:value=>value.nextEvents??[],normalizeAdminNotices:value=>value.adminNotices??[],
     normalizeSystemInbox:value=>Array.isArray(value?.systemInbox)?value.systemInbox:(Array.isArray(value)?value:[]),
     mergeSystemInbox:(...sources)=>sources.flatMap(source=>Array.isArray(source?.systemInbox)?source.systemInbox:(Array.isArray(source)?source:[])),
+    normalizeDeletedInboxIds:value=>Array.isArray(value?.deletedInboxIds)?value.deletedInboxIds:(Array.isArray(value)?value:[]),
+    mergeDeletedInboxIds:(...sources)=>[...new Set(sources.flatMap(source=>Array.isArray(source?.deletedInboxIds)?source.deletedInboxIds:(Array.isArray(source)?source:[])))],
+    visibleSystemInbox:(inbox,deletedIds=[])=>{
+      const rows=Array.isArray(inbox?.systemInbox)?inbox.systemInbox:(Array.isArray(inbox)?inbox:[]);
+      const deleted=new Set(Array.isArray(deletedIds?.deletedInboxIds)?deletedIds.deletedInboxIds:(Array.isArray(deletedIds)?deletedIds:[]));
+      return rows.filter(item=>item&&!deleted.has(item.id));
+    },
     syncSystemInbox:()=>{},recoverWeeklyPollIfNeeded:()=>{},
     enforceLegacyActiveShuttleTube:value=>value??[],seedShuttlePresets:value=>value??[],
     renderAll:()=>calls.render++,renderScore:()=>calls.render++,renderDashboard:()=>calls.render++,

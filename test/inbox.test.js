@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { appendOpeningBookingInbox, mergeSystemInbox, normalizeSystemInbox, openingBookingInboxId, pendingOpeningInboxNotices, unreadInboxCount } from '../src/inbox.js';
+import { appendOpeningBookingInbox, mergeDeletedInboxIds, mergeSystemInbox, normalizeSystemInbox, openingBookingInboxId, pendingOpeningInboxNotices, unreadInboxCount, visibleSystemInbox } from '../src/inbox.js';
 
 const poll={
   createdAt:'2026-12-20T00:00:00.000Z',
@@ -71,8 +71,8 @@ test('the app stores opening booking notices in the inbox and shows them to the 
   assert.match(html,/id="inboxMoreBadge"/);
   assert.doesNotMatch(html,/id="openingBooking"/);
   assert.match(mainSource,/appendOpeningBookingInbox/);
-  assert.match(mainSource,/systemInbox:mergeSystemInbox/);
-  assert.match(mainSource,/systemInbox:appendOpeningBookingInbox/);
+  assert.match(mainSource,/systemInbox:visibleSystemInbox/);
+  assert.match(mainSource,/appendOpeningBookingInbox\(src\.systemInbox/);
   assert.match(mainSource,/pendingOpeningInboxNotices/);
   assert.match(mainSource,/OPENING_NOTICE_PLAYER/);
 });
@@ -93,4 +93,23 @@ test('the club can send a test inbox notice to Jianyu devices',()=>{
   assert.match(handler,/page=inbox/);
   assert.match(handler,/hostToken/);
   assert.match(handler,/只有管理員可以送出測試通知/);
+});
+
+test('deleted inbox notices stay gone after merge and opening refresh',()=>{
+  const first=appendOpeningBookingInbox([],poll,'2026-12-20T01:00:00.000Z');
+  const deleted=[first[0].id];
+  const remaining=visibleSystemInbox(first,deleted);
+  assert.equal(remaining.length,0);
+  const merged=visibleSystemInbox(mergeSystemInbox(first,remaining),mergeDeletedInboxIds(deleted,[]));
+  assert.equal(merged.length,0);
+  const refreshed=appendOpeningBookingInbox(remaining,poll,'2026-12-20T04:00:00.000Z',deleted);
+  assert.equal(refreshed.length,0);
+});
+
+test('inbox cards include a delete button',()=>{
+  const mainSource=readFileSync(new URL('../src/main.js', import.meta.url),'utf8');
+  assert.match(mainSource,/data-delete-inbox/);
+  assert.match(mainSource,/確定刪除這封通知？/);
+  assert.match(mainSource,/deletedInboxIds/);
+  assert.match(mainSource,/visibleSystemInbox/);
 });
