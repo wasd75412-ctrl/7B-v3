@@ -504,7 +504,8 @@ test('shows refresh without a visible favorite control and keeps low-frequency a
   assert.match(html,/id="favoriteRoomBtn" class="btn hidden"[^>]*aria-hidden="true"/);
   assert.match(html,/id="refreshAppMenu"[^>]*>↻ 重新整理<\/button>/);
   assert.doesNotMatch(primary,/id="refreshAppMenu"/);
-  assert.ok((primary.match(/<button/g)||[]).length<=7);
+  assert.ok((primary.match(/<button/g)||[]).length<=8);
+  assert.match(primary,/id="systemInboxBtn"/);
   assert.match(html,/id="roomMoreAdvanced"[^>]*class="room-more-advanced"/);
   const otherSettings=html.match(/<details id="roomMoreAdvanced"[\s\S]*?<\/details>/)?.[0]||'';
   assert.doesNotMatch(html,/id="roomSettings"/);

@@ -8,6 +8,7 @@ import pushHealth from '../../../netlify/functions/push-health.mjs';
 import pushSubscription from '../../../netlify/functions/push-subscription.mjs';
 import pushTest from '../../../netlify/functions/push-test.mjs';
 import openingNotice from '../../../netlify/functions/opening-notice.mjs';
+import inboxTest from '../../../netlify/functions/inbox-test.mjs';
 import sessionFeeNotice from '../../../netlify/functions/session-fee-notice.mjs';
 import weeklyPoll from '../../../netlify/functions/weekly-poll.mjs';
 
@@ -22,6 +23,7 @@ const handlers = {
   'notify-subscription': pushSubscription,
   'notify-test': pushTest,
   'opening-notice': openingNotice,
+  'inbox-test': inboxTest,
   'notification-health': pushHealth,
   'packing-reminder': packingReminder,
   'poll-deadline-reminder': pollDeadlineReminder,
