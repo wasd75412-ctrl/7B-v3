@@ -68,3 +68,9 @@ export function unreadInboxCount(inbox,readIds=[]){
   const read=new Set((Array.isArray(readIds)?readIds:[]).map(id=>String(id||'')).filter(Boolean));
   return normalizeSystemInbox(inbox).filter(item=>!read.has(item.id)).length;
 }
+
+export function pendingOpeningInboxNotices(inbox=[],notifiedIds=[]){
+  const sent=new Set((Array.isArray(notifiedIds)?notifiedIds:[]).map(id=>String(id||'')).filter(Boolean));
+  return normalizeSystemInbox(inbox).filter(item=>item.kind===OPENING_BOOKING_INBOX_KIND&&item.optionId&&!sent.has(item.id));
+}
+

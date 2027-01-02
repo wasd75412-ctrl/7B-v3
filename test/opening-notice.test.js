@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { OPENING_NOTICE_PLAYER, newestPlayerSubscription, openingBookingMessage, openingBookingMessages, openingNoticeClaimSettled, openingNoticeTargets, openingNoticeText, playerSubscriptions, rosterIdsNamed } from '../src/opening-notice.js';
+import { OPENING_NOTICE_PLAYER, newestPlayerSubscription, openingBookingMessage, openingBookingMessages, openingNoticeClaimSettled, openingNoticeTargets, openingNoticeText, openingNoticeTextKey, playerSubscriptions, rosterIdsNamed } from '../src/opening-notice.js';
 import { openingRoomFromDocument } from '../netlify/functions/opening-notice.mjs';
 
 const handlerSource = readFileSync(new URL('../netlify/functions/opening-notice.mjs', import.meta.url), 'utf8');
@@ -9,8 +9,10 @@ const pagesSource = readFileSync(new URL('../functions/api/functions/[name].js',
 
 test('opening notice names the slot and only the newest admin device',()=>{
   assert.equal(OPENING_NOTICE_PLAYER,'建昱');
-  assert.deepEqual(openingNoticeText({date:'2026-12-16',time:'01:00'},5),{title:'可開團',body:'12月16日（三） 01:00 已有 5 人'});
-  assert.deepEqual(openingNoticeText({date:'2026-12-13',time:'11:00'},5),{title:'可開團',body:'12月13日（日） 11:00 已有 5 人'});
+  assert.deepEqual(openingNoticeText({date:'2026-12-16',time:'01:00'},5),{title:'可開團',body:'老闆我要預約12月16日（三）、01:00-04:00 一面場地'});
+  assert.deepEqual(openingNoticeText({date:'2026-12-13',time:'11:00'},5),{title:'可開團',body:'老闆我要預約12月13日（日）、11:00-13:00 一面場地'});
+  assert.equal(openingNoticeTextKey('老闆我要預約12月16日（三）、01:00-04:00 一面場地'),openingNoticeTextKey('老闆我要預約12月16日（三）、01:00-04:00 一面場地'));
+  assert.notEqual(openingNoticeTextKey('一面場地'),openingNoticeTextKey('兩面場地'));
   const roster=[{id:'other',name:'小球員'},{id:'admin',name:'建昱'},{id:'same',name:'建昱'}];
   assert.deepEqual(rosterIdsNamed(roster,'建昱'),['admin','same']);
   assert.deepEqual(rosterIdsNamed(roster,'建昱 '),['admin','same']);
@@ -41,9 +43,10 @@ test('opening booking sentence follows the slot headcount',()=>{
   assert.deepEqual(openingBookingMessages(poll),[{id:'wed',text:'老闆我要預約12月16日（三）、01:00-04:00 一面場地'}]);
   const mainSource=readFileSync(new URL('../src/main.js', import.meta.url), 'utf8');
   const html=readFileSync(new URL('../index.html', import.meta.url), 'utf8');
-  assert.match(mainSource,/openingBookingMessages\(state\.schedulePoll/);
+  assert.doesNotMatch(mainSource,/openingBookingMessages\(state\.schedulePoll/);
   assert.match(mainSource,/OPENING_NOTICE_PLAYER/);
-  assert.match(html,/id="openingBooking"/);
+  assert.doesNotMatch(html,/id="openingBooking"/);
+  assert.doesNotMatch(mainSource,/renderOpeningBooking/);
 });
 
 test('opening notice is claimed once and sent only after the server recounts the slot',()=>{
@@ -51,10 +54,10 @@ test('opening notice is claimed once and sent only after the server recounts the
   assert.match(pagesSource,/'opening-notice': openingNotice/);
   assert.match(handlerSource,/onlyIfNew:true/);
   assert.match(handlerSource,/openingNoticeTargets/);
-  assert.match(handlerSource,/opening-notice\/v5/);
-  assert.match(handlerSource,/7b-opening-v5-/);
+  assert.match(handlerSource,/opening-notice\/v6/);
+  assert.match(handlerSource,/7b-opening-v6-/);
   assert.match(handlerSource,/await blobStore\.delete\(claimKey\)/);
-  assert.match(handlerSource,/page=poll/);
+  assert.match(handlerSource,/page=inbox/);
   assert.match(handlerSource,/mask\.fieldPaths=schedulePoll/);
   assert.match(handlerSource,/request\.method!=='POST'/);
   const reminderSource=readFileSync(new URL('../netlify/functions/poll-deadline-reminder.mjs', import.meta.url), 'utf8');
@@ -62,7 +65,11 @@ test('opening notice is claimed once and sent only after the server recounts the
   assert.doesNotMatch(handlerSource,/scanOpeningNotices/);
   assert.doesNotMatch(reminderSource,/scanOpeningNotices/);
   assert.match(mainSource,/renderPoll\(\);setSync\('已同步','online'\);queueOpeningNoticeSync\(true\)/);
-  assert.doesNotMatch(mainSource,/resumeUnappliedOfficialStart\(\);\r?\n  queueOpeningNoticeSync\(\);/);
+  assert.match(mainSource,/pendingOpeningInboxNotices\(state\.systemInbox,readOpeningNotified\(\)\)/);
+  assert.match(mainSource,/queueOpeningNoticeSync\(true\);\r?\n  announceSyncedScore\(before\)/);
+  assert.match(mainSource,/notificationPage==='inbox'/);
+  assert.match(handlerSource,/page=inbox/);
+  assert.match(handlerSource,/bookingText/);
   const room=openingRoomFromDocument({fields:{
     roster:{arrayValue:{values:[{mapValue:{fields:{id:{stringValue:'admin'},name:{stringValue:'建昱'}}}}]}},
     schedulePoll:{mapValue:{fields:{options:{arrayValue:{values:[{mapValue:{fields:{id:{stringValue:'wed'},date:{stringValue:'2026-12-16'}}}}]}}}}}

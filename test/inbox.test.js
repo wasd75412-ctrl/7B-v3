@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { appendOpeningBookingInbox, mergeSystemInbox, normalizeSystemInbox, openingBookingInboxId, unreadInboxCount } from '../src/inbox.js';
+import { appendOpeningBookingInbox, mergeSystemInbox, normalizeSystemInbox, openingBookingInboxId, pendingOpeningInboxNotices, unreadInboxCount } from '../src/inbox.js';
 
 const poll={
   createdAt:'2026-12-20T00:00:00.000Z',
@@ -56,15 +56,23 @@ test('inbox merge keeps unique notices and unread counts ignore read ids',()=>{
   assert.deepEqual(normalizeSystemInbox([{id:'',body:'略過'},{id:'ok',body:'保留'}]).map(item=>item.id),['ok']);
 });
 
+test('pending inbox notices skip ids that were already pushed',()=>{
+  const rows=appendOpeningBookingInbox([],poll,'2026-12-20T01:00:00.000Z');
+  assert.deepEqual(pendingOpeningInboxNotices(rows,[]).map(item=>item.id),[rows[0].id]);
+  assert.deepEqual(pendingOpeningInboxNotices(rows,[rows[0].id]),[]);
+});
+
 test('the app stores opening booking notices in the inbox and shows them to the admin',()=>{
   const html=readFileSync(new URL('../index.html', import.meta.url),'utf8');
   const mainSource=readFileSync(new URL('../src/main.js', import.meta.url),'utf8');
   assert.match(html,/id="systemInboxBtn"/);
   assert.match(html,/id="systemInboxModal"/);
   assert.match(html,/id="inboxMoreBadge"/);
+  assert.doesNotMatch(html,/id="openingBooking"/);
   assert.match(mainSource,/appendOpeningBookingInbox/);
   assert.match(mainSource,/systemInbox:mergeSystemInbox/);
   assert.match(mainSource,/systemInbox:appendOpeningBookingInbox/);
+  assert.match(mainSource,/pendingOpeningInboxNotices/);
   assert.match(mainSource,/OPENING_NOTICE_PLAYER/);
 });
 
