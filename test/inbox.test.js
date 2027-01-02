@@ -66,6 +66,7 @@ test('the app stores opening booking notices in the inbox and shows them to the 
   const html=readFileSync(new URL('../index.html', import.meta.url),'utf8');
   const mainSource=readFileSync(new URL('../src/main.js', import.meta.url),'utf8');
   assert.match(html,/id="systemInboxBtn"/);
+  assert.match(html,/id="eventPackingMemoBtn"[\s\S]*id="systemInboxBtn"/);
   assert.match(html,/id="systemInboxModal"/);
   assert.match(html,/id="inboxMoreBadge"/);
   assert.doesNotMatch(html,/id="openingBooking"/);
@@ -76,3 +77,20 @@ test('the app stores opening booking notices in the inbox and shows them to the 
   assert.match(mainSource,/OPENING_NOTICE_PLAYER/);
 });
 
+
+test('inbox notice titles stay readable on the cream card',()=>{
+  const css=readFileSync(new URL('../src/styles.css', import.meta.url),'utf8');
+  assert.match(css,/body>\.modal \.modal-card \.system-inbox-item strong/);
+  assert.match(css,/\.system-inbox-item strong,\.system-inbox-item p\{margin:0;color:#3d2a00\}/);
+});
+
+test('the club can send a test inbox notice to Jianyu devices',()=>{
+  const pages=readFileSync(new URL('../functions/api/functions/[name].js', import.meta.url),'utf8');
+  const handler=readFileSync(new URL('../netlify/functions/inbox-test.mjs', import.meta.url),'utf8');
+  assert.match(pages,/'inbox-test': inboxTest/);
+  assert.match(handler,/測試通知/);
+  assert.match(handler,/openingNoticeTargets/);
+  assert.match(handler,/page=inbox/);
+  assert.match(handler,/hostToken/);
+  assert.match(handler,/只有管理員可以送出測試通知/);
+});
