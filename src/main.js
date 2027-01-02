@@ -20,9 +20,9 @@ import { CHAT_MEDIA_MAX_BYTES, CHAT_MEDIA_TYPES, CHAT_MENTION_ALL_ID, CHAT_MESSA
 import { adminRoleButtonState, claimedAdminPlayerId, resolveAdminSessionToken } from './admin-role.js';
 import { updateAttendanceState } from './attendance.js';
 import { playedParticipantIds } from './session-participants.js';
-import { POLL_SLOT_CAPACITY, activePollDraftSelection, createPollDraft, newlyOpenedPollOptions, pollHasWeeklyCycle, pollNeedsWeeklyOpen, pollSlotParticipantCount, pollWasFinalized, weeklyPollCycleKey } from './poll.js';
-import { OPENING_NOTICE_PLAYER, openingBookingMessages } from './opening-notice.js';
-import { appendOpeningBookingInbox, inboxSignature, mergeSystemInbox, normalizeSystemInbox, unreadInboxCount } from './inbox.js';
+import { POLL_SLOT_CAPACITY, activePollDraftSelection, createPollDraft, pollHasWeeklyCycle, pollNeedsWeeklyOpen, pollSlotParticipantCount, pollWasFinalized, weeklyPollCycleKey } from './poll.js';
+import { OPENING_NOTICE_PLAYER } from './opening-notice.js';
+import { appendOpeningBookingInbox, inboxSignature, mergeSystemInbox, normalizeSystemInbox, pendingOpeningInboxNotices, unreadInboxCount } from './inbox.js';
 import { nonVoterPlayerIds, recruitingMessage, recruitingSlots } from './poll-recruiting.js';
 import { activateShuttleTube, adjustSessionShuttleUsage, createShuttleClickGuard, createShuttleTube, enforceLegacyActiveShuttleTube, finishShuttleTube, forgetShuttlePreset, keepNewerShuttleUsage, normalizeShuttleTubes, rememberShuttlePreset, restoreShuttleTube, seedShuttlePresets, sessionShuttleTotals, sessionShuttleUsage, setSessionShuttleRemaining, setSessionShuttleUsage, setShuttleRemaining, shuttleSessionKeys, shuttleUnitPrice, softDeleteShuttleTube, updateShuttleTube } from './shuttle-tube.js';
 import { addFeats, careerAchievementBadges, longestServeRuns, maxDeficit, normalizeServeRuns, partnerRanking, playerFeats, rivalLists, unseenAchievements } from './player-achievements.js';
@@ -1576,18 +1576,9 @@ function syncSystemInbox(){
   renderSystemInboxBadge();
   if(!$('systemInboxModal')?.classList.contains('hidden'))renderSystemInbox();
   if(!applying)saveSoon();
+  queueOpeningNoticeSync(true);
 }
 
-function renderOpeningBooking(){
-  const box=$('openingBooking');
-  if(!box)return;
-  const rows=isHost||pname(ownedPlayerId()).trim()===OPENING_NOTICE_PLAYER?openingBookingMessages(state.schedulePoll||{}):[];
-  box.classList.toggle('hidden',!rows.length);
-  if(!rows.length){box.innerHTML='';return}
-  box.innerHTML=rows.map(row=>`<div class="opening-booking-row"><p>${esc(row.text)}</p><button class="btn" type="button" data-copy-opening-booking>複製</button></div>`).join('');
-  box.querySelectorAll('[data-copy-opening-booking]').forEach(button=>{button.onclick=()=>copyOpeningBooking(button.previousElementSibling?.textContent||'')});
-  syncSystemInbox();
-}
 async function copyOpeningBooking(text){
   const value=String(text||'').trim();
   if(!value)return;
@@ -1615,7 +1606,7 @@ function renderPoll(){
   const unavailableVoters=isHost?Object.entries(poll.votes||{}).filter(([,v])=>pollSelectionList(v).includes(POLL_UNAVAILABLE)).map(([hash])=>pname(poll.voterPlayers?.[hash]||'')).filter(n=>n!=='未知球員'):[];
   const unavailableRow=options.length&&(!closed||isHost)?`<label class="poll-option unavailable"><input class="viewer-enabled poll-choice poll-unavailable-choice" type="checkbox" value="${POLL_UNAVAILABLE}" ${mine.includes(POLL_UNAVAILABLE)?'checked':''} ${closed?'disabled':''}><div><strong>無法參加</strong>${isHost?`<div class="poll-voters">${unavailableVoters.length?`已選：${esc(unavailableVoters.join('、'))}`:'目前無人選擇'}</div>`:''}</div>${isHost?`<span class="poll-count">${unavailableCount} 人</span>`:''}</label>`:'';
   $('pollOptions').innerHTML=(dateRows+unavailableRow)||'<div class="poll-empty">尚無候選日期。</div>';
-  renderOpeningBooking();
+  syncSystemInbox();
   $('submitVote').disabled=closed||!options.length;
   all('.poll-date-choice').forEach(x=>x.onchange=()=>{if(x.checked){const no= document.querySelector('.poll-unavailable-choice');if(no)no.checked=false}rememberPollDraft()});
   const noChoice=document.querySelector('.poll-unavailable-choice');if(noChoice)noChoice.onchange=()=>{if(noChoice.checked)all('.poll-date-choice').forEach(x=>x.checked=false);rememberPollDraft()};
@@ -1755,6 +1746,7 @@ async function submitPollVote(){
     });
     state.schedulePoll.votes[selfHash]=selected.join('|');
     state.schedulePoll.voterPlayers[selfHash]=voterId;
+    state.systemInbox=appendOpeningBookingInbox(state.systemInbox,state.schedulePoll);
     pollDraft=null;
     renderPoll();setSync('已同步','online');queueOpeningNoticeSync(true);
     alert(selected.includes(POLL_UNAVAILABLE)?'已記錄為無法參加。':selected.length?'投票已更新。':'已取消本裝置的投票。');
@@ -2229,6 +2221,7 @@ async function connectRoom(id){
     const notificationEvent=notificationUrl?.searchParams.get('event')||requestParams.get('event')||'';
     queuedNotificationUrl='';
     if(notificationPage==='poll')page(6);
+    if(notificationPage==='inbox')openSystemInbox();
     if(notificationPage==='chat')page(8);
     if(notificationPage==='payment'&&notificationEvent)openSessionFeeModal(notificationEvent);
     const isCurrentRoom=()=>roomId===id;
@@ -2329,7 +2322,7 @@ function canApplyMatch(match){
   return shouldApplyIncomingLiveMatch({isHost,writePending:liveScoreWriteScheduled||pendingLiveScoreWrites>0,currentMatch:state.match,incomingMatch:match});
 }
 let openingNoticeTimer=0,openingNoticeHoldUntil=0;
-function openingNoticeStorageKey(){return 'bcmOpeningNotifiedV1:'+roomId}
+function openingNoticeStorageKey(){return 'bcmOpeningNotifiedV2:'+roomId}
 function readOpeningNotified(){
   try{const parsed=JSON.parse(localStorage.getItem(openingNoticeStorageKey())||'[]');return Array.isArray(parsed)?parsed:[]}catch{return []}
 }
@@ -2345,13 +2338,13 @@ function queueOpeningNoticeSync(force=false){
 }
 async function syncOpeningNotices(){
   if(requestedAndroidRemote||!roomId||Date.now()<openingNoticeHoldUntil)return;
-  const pending=newlyOpenedPollOptions(state.schedulePoll,readOpeningNotified());
+  const pending=pendingOpeningInboxNotices(state.systemInbox,readOpeningNotified());
   if(!pending.length)return;
   let hold=false;
-  for(const option of pending){
+  for(const item of pending){
     try{
-      const result=await pushApi('opening-notice',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({roomId,optionId:option.id})});
-      if(result?.sent||result?.skipped)rememberOpeningNotified([option.id]);
+      const result=await pushApi('opening-notice',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({roomId,optionId:item.optionId,inboxId:item.id})});
+      if(result?.sent||result?.skipped)rememberOpeningNotified([item.id]);
       else hold=true;
     }catch{hold=true}
   }
@@ -2403,6 +2396,7 @@ function applyState(data){
   state=next;
   if(requestedAndroidRemote)scheduleAndroidRemoteRender(true);else{applying=true;renderAll();applying=false}
   syncSystemInbox();
+  queueOpeningNoticeSync(true);
   announceSyncedScore(before);
   checkBirthdayWish();checkAchievementUnlocks();
   if(restoreLedger)saveSoon();

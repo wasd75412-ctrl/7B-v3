@@ -38,10 +38,14 @@ export function openingBookingMessages(poll={}){
 }
 
 export function openingNoticeText(option={},count=0){
-  const when=openingDateLabel(option?.date);
-  const time=String(option?.time||'').trim();
-  const people=Math.max(0,Math.round(Number(count)||0));
-  return {title:'可開團',body:`${when}${time?` ${time}`:''} 已有 ${people} 人`};
+  return {title:'可開團',body:openingBookingMessage(option,count)};
+}
+
+export function openingNoticeTextKey(text=''){
+  const value=String(text||'');
+  let hash=0;
+  for(let i=0;i<value.length;i++)hash=((hash<<5)-hash+value.charCodeAt(i))|0;
+  return Math.abs(hash).toString(36)||'0';
 }
 
 export function rosterIdsNamed(roster=[],name=''){
