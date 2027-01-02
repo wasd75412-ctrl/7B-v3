@@ -1,6 +1,7 @@
 import { openingBookingMessages } from './opening-notice.js';
 
 export const SYSTEM_INBOX_LIMIT=50;
+export const DELETED_INBOX_ID_LIMIT=200;
 export const OPENING_BOOKING_INBOX_KIND='opening-booking';
 
 const clean=(value,max)=>String(value||'').trim().slice(0,max);
@@ -21,6 +22,15 @@ export function normalizeInboxItem(source){
   };
 }
 
+export function normalizeDeletedInboxIds(source){
+  const rows=Array.isArray(source?.deletedInboxIds)?source.deletedInboxIds:(Array.isArray(source)?source:[]);
+  return [...new Set(rows.map(id=>clean(id,240)).filter(Boolean))].slice(-DELETED_INBOX_ID_LIMIT);
+}
+
+export function mergeDeletedInboxIds(...sources){
+  return normalizeDeletedInboxIds(sources.flatMap(source=>normalizeDeletedInboxIds(source)));
+}
+
 export function normalizeSystemInbox(source){
   const rows=Array.isArray(source?.systemInbox)?source.systemInbox:(Array.isArray(source)?source:[]);
   const seen=new Set();
@@ -31,6 +41,11 @@ export function normalizeSystemInbox(source){
   }).sort((a,b)=>Date.parse(b.createdAt||0)-Date.parse(a.createdAt||0)||b.id.localeCompare(a.id)).slice(0,SYSTEM_INBOX_LIMIT);
 }
 
+export function visibleSystemInbox(inbox,deletedIds=[]){
+  const deleted=new Set(normalizeDeletedInboxIds(deletedIds));
+  return normalizeSystemInbox(inbox).filter(item=>!deleted.has(item.id));
+}
+
 export function mergeSystemInbox(...sources){
   return normalizeSystemInbox(sources.flatMap(source=>normalizeSystemInbox(source)));
 }
@@ -39,9 +54,10 @@ export function openingBookingInboxId(poll={},optionId='',text=''){
   return `opening:${String(poll?.createdAt||'')}:${String(optionId||'')}:${String(text||'')}`;
 }
 
-export function appendOpeningBookingInbox(inbox,poll={},createdAt=new Date().toISOString()){
-  const current=normalizeSystemInbox(inbox);
-  const existing=new Set(current.map(item=>item.id));
+export function appendOpeningBookingInbox(inbox,poll={},createdAt=new Date().toISOString(),deletedIds=[]){
+  const deleted=new Set(normalizeDeletedInboxIds(deletedIds));
+  const current=visibleSystemInbox(inbox,deletedIds);
+  const existing=new Set([...current.map(item=>item.id),...deleted]);
   const added=[];
   for(const row of openingBookingMessages(poll)){
     const id=openingBookingInboxId(poll,row.id,row.text);
@@ -73,4 +89,3 @@ export function pendingOpeningInboxNotices(inbox=[],notifiedIds=[]){
   const sent=new Set((Array.isArray(notifiedIds)?notifiedIds:[]).map(id=>String(id||'')).filter(Boolean));
   return normalizeSystemInbox(inbox).filter(item=>item.kind===OPENING_BOOKING_INBOX_KIND&&item.optionId&&!sent.has(item.id));
 }
-
